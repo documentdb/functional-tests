@@ -1,7 +1,8 @@
 """
-trigonometry $acos tests.
+$acos errors.
 
-Tests $acos errors: argument count, and inputs outside the operator's range.
+Tests that $acos rejects a wrong argument count (16020), non-numeric input (28765) and
+out-of-range input (50989).
 """
 
 import pytest
@@ -12,17 +13,21 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expres
 )
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils import (
     assert_expression_result,
-    execute_expression,
+    execute_expression_with_insert,
 )
 from documentdb_tests.framework.error_codes import (
     EXPRESSION_TYPE_MISMATCH_ERROR,
+    NON_NUMERIC_TYPE_MISMATCH_ERROR,
     TRIG_INPUT_OUT_OF_RANGE_ERROR,
 )
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DECIMAL128_INFINITY,
     DECIMAL128_NEGATIVE_INFINITY,
+    DECIMAL128_ONE_AND_HALF,
+    DOUBLE_HALF,
     DOUBLE_MAX,
+    DOUBLE_ONE_AND_HALF,
     FLOAT_INFINITY,
     FLOAT_NEGATIVE_INFINITY,
 )
@@ -32,63 +37,134 @@ ACOS_ERRORS_TESTS: list[ExpressionTestCase] = [
         "double_two",
         expression={"$acos": 2.0},
         error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
-        msg="$acos of double two should fail",
+        msg="Should reject a double input of 2 with error 50989",
     ),
     ExpressionTestCase(
         "decimal128_negative_two",
         expression={"$acos": Decimal128("-2")},
         error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
-        msg="$acos of decimal128 negative two should fail",
+        msg="Should reject a Decimal128 input of -2 with error 50989",
     ),
     ExpressionTestCase(
         "double_max",
         expression={"$acos": DOUBLE_MAX},
         error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
-        msg="$acos of double max should fail",
+        msg="Should reject the largest double with error 50989",
     ),
     ExpressionTestCase(
         "double_infinity",
         expression={"$acos": FLOAT_INFINITY},
         error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
-        msg="$acos of double infinity should fail",
+        msg="Should reject double Infinity with error 50989",
     ),
     ExpressionTestCase(
         "double_negative_infinity",
         expression={"$acos": FLOAT_NEGATIVE_INFINITY},
         error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
-        msg="$acos of double negative infinity should fail",
+        msg="Should reject double -Infinity with error 50989",
     ),
     ExpressionTestCase(
         "decimal128_infinity",
         expression={"$acos": DECIMAL128_INFINITY},
         error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
-        msg="$acos of decimal128 infinity should fail",
+        msg="Should reject Decimal128 Infinity with error 50989",
     ),
     ExpressionTestCase(
         "decimal128_negative_infinity",
         expression={"$acos": DECIMAL128_NEGATIVE_INFINITY},
         error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
-        msg="$acos of decimal128 negative infinity should fail",
+        msg="Should reject Decimal128 -Infinity with error 50989",
+    ),
+    ExpressionTestCase(
+        "double_infinity_field",
+        expression={"$acos": "$v"},
+        doc={"v": FLOAT_INFINITY},
+        error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
+        msg="Should reject double Infinity read from a field with error 50989",
+    ),
+    ExpressionTestCase(
+        "decimal128_infinity_field",
+        expression={"$acos": "$v"},
+        doc={"v": DECIMAL128_INFINITY},
+        error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
+        msg="Should reject Decimal128 Infinity read from a field with error 50989",
     ),
     ExpressionTestCase(
         "arity_zero_args",
         expression={"$acos": []},
         error_code=EXPRESSION_TYPE_MISMATCH_ERROR,
-        msg="$acos of arity zero args should fail",
+        msg="Should reject an empty argument array with error 16020",
     ),
     ExpressionTestCase(
         "arity_two_args",
         expression={"$acos": [1, 2]},
         error_code=EXPRESSION_TYPE_MISMATCH_ERROR,
-        msg="$acos of arity two args should fail",
+        msg="Should reject two arguments with error 16020",
+    ),
+    ExpressionTestCase(
+        "arity_three_args",
+        expression={"$acos": [1, 2, 3]},
+        error_code=EXPRESSION_TYPE_MISMATCH_ERROR,
+        msg="Should reject three arguments with error 16020",
+    ),
+    ExpressionTestCase(
+        "arity_two_nulls",
+        expression={"$acos": [None, None]},
+        error_code=EXPRESSION_TYPE_MISMATCH_ERROR,
+        msg="Should reject two null arguments with error 16020",
+    ),
+    ExpressionTestCase(
+        "nested_array_arg",
+        expression={"$acos": [[DOUBLE_HALF]]},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg="Should reject an array argument inside the argument array with error 28765",
+    ),
+    ExpressionTestCase(
+        "array_field",
+        expression={"$acos": "$v"},
+        doc={"v": [DOUBLE_HALF]},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg="Should reject a field holding an array with error 28765",
+    ),
+    ExpressionTestCase(
+        "double_just_above_one",
+        expression={"$acos": 1.0000000000000002},
+        error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
+        msg="Should reject the smallest double above 1 with error 50989",
+    ),
+    ExpressionTestCase(
+        "double_just_below_negative_one",
+        expression={"$acos": -1.0000000000000002},
+        error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
+        msg="Should reject the largest double below -1 with error 50989",
+    ),
+    ExpressionTestCase(
+        "decimal128_just_above_one",
+        expression={"$acos": Decimal128("1.000000000000000000000000000000001")},
+        error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
+        msg="Should reject the smallest 34-digit Decimal128 above 1 with error 50989",
+    ),
+    ExpressionTestCase(
+        "out_of_range_field",
+        expression={"$acos": "$v"},
+        doc={"v": DOUBLE_ONE_AND_HALF},
+        error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
+        msg="Should reject an out-of-domain double read from a field with error 50989",
+    ),
+    ExpressionTestCase(
+        "decimal128_out_of_range_field",
+        expression={"$acos": "$v"},
+        doc={"v": DECIMAL128_ONE_AND_HALF},
+        error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
+        msg="Should reject an out-of-domain Decimal128 read from a field with error 50989",
     ),
 ]
 
 
 @pytest.mark.parametrize("test", pytest_params(ACOS_ERRORS_TESTS))
 def test_acos_errors(collection, test):
-    """Test $acos errors with literal arguments."""
-    result = execute_expression(collection, test.expression)
+    """Test $acos errors for literal and field-path arguments."""
+    result = execute_expression_with_insert(collection, test.expression, test.doc)
     assert_expression_result(
         result, expected=test.expected, error_code=test.error_code, msg=test.msg
     )
