@@ -1,4 +1,10 @@
-"""Tests for collMod Modify event scope, visibility, and resume behavior."""
+"""Tests for collMod Modify event scope, visibility, and resume behavior.
+
+``showSystemEvents`` is not applicable because collMod Modify events are not
+system events. Transaction fields are not applicable because MongoDB rejects
+collMod inside a multi-document transaction. Multi-event resume behavior is
+also not applicable because one collMod command emits at most one Modify event.
+"""
 
 from __future__ import annotations
 
@@ -8,9 +14,12 @@ import pytest
 from bson import Int64
 
 from documentdb_tests.compatibility.tests.changeStreams.modify.utils.modify import (
-    collection_uuid,
+    collection_specification,
+    command_succeeded,
+    create_ttl_index,
     index_specification,
     modify_events,
+    modify_result,
 )
 from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream import (
     collect_until_marker,
@@ -20,11 +29,8 @@ from documentdb_tests.framework.assertions import assertProperties
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.property_checks import (
     Eq,
-    Gte,
     IsType,
     Len,
-    Lte,
-    Ne,
     NotExists,
 )
 
@@ -33,15 +39,6 @@ pytestmark = [
     pytest.mark.collection_mgmt,
     pytest.mark.aggregate,
 ]
-
-
-def _create_ttl_index(collection) -> None:
-    """Create the TTL index used by stream behavior tests."""
-    collection.create_index(
-        "createdAt",
-        name="createdAt_1",
-        expireAfterSeconds=3600,
-    )
 
 
 def _ttl_command(collection, ttl: int) -> dict:
@@ -55,9 +52,44 @@ def _ttl_command(collection, ttl: int) -> dict:
     }
 
 
-def _command_succeeded(result) -> bool:
-    """Return whether execute_command returned a successful command document."""
-    return not isinstance(result, Exception) and result.get("ok") == 1
+# Property [No Modification Fields]: an option-less collMod, including one
+# containing only command metadata, emits one empty-description Modify event.
+@pytest.mark.parametrize(
+    "command_metadata",
+    [{}, {"maxTimeMS": 5000}],
+    ids=["optionless", "maxTimeMS_only"],
+)
+def test_modify_without_modification_fields_emits_empty_event(
+    collection,
+    command_metadata,
+):
+    """Emit MongoDB's empty-description event when no setting is requested."""
+    collection.insert_one({"setup": True})
+    expected_uuid = collection_specification(collection)["info"].get("uuid")
+
+    with open_change_stream(collection) as stream:
+        command_result = execute_command(
+            collection,
+            {
+                "collMod": collection.name,
+                **command_metadata,
+            },
+        )
+        events = collect_until_marker(stream, collection)
+    result = modify_result(command_result, events, collection)
+
+    assertProperties(
+        result,
+        {
+            "commandSucceeded": Eq(True),
+            "modifyEvents": Len(1),
+            "modifyEvents.0.operationDescription": Eq({}),
+            "modifyEvents.0.stateBeforeChange.collectionOptions": Eq({"uuid": expected_uuid}),
+            "modifyEvents.0.stateBeforeChange.indexOptions": NotExists(),
+        },
+        msg="collMod without a requested setting should emit one empty Modify event",
+        raw_res=True,
+    )
 
 
 # Property [Stream Scope]: collection-, database-, and cluster-scoped streams
@@ -70,8 +102,8 @@ def _command_succeeded(result) -> bool:
 )
 def test_modify_event_visible_at_each_scope(collection, scope):
     """Return the same Modify event at collection, database, and cluster scope."""
-    _create_ttl_index(collection)
-    expected_collection_uuid = collection_uuid(collection)
+    create_ttl_index(collection)
+    expected_collection_uuid = collection_specification(collection)["info"].get("uuid")
 
     with open_change_stream(collection, scope=scope) as stream:
         command_result = execute_command(
@@ -87,8 +119,7 @@ def test_modify_event_visible_at_each_scope(collection, scope):
     matching_event = matching_events[0] if matching_events else {}
     wall_time = matching_event.get("wallTime")
     result = {
-        "commandSucceeded": _command_succeeded(command_result),
-        "modifyEvents": matching_events,
+        **modify_result(command_result, events, collection),
         "listCollectionsUUID": expected_collection_uuid,
         "collectionUuidMatches": (
             expected_collection_uuid is not None
@@ -139,20 +170,21 @@ def test_modify_event_visible_at_each_scope(collection, scope):
     )
 
 
-# Property [Expanded Event Visibility]: omitting showExpandedEvents suppresses
-# the Modify event without suppressing the collMod command.
+# Property [Expanded Event Visibility]: showExpandedEvents true returns the
+# Modify event; false or omission suppresses it without suppressing collMod.
 @pytest.mark.index
 @pytest.mark.parametrize(
-    "show_expanded",
-    [False, None],
-    ids=["false", "omitted"],
+    ("show_expanded", "expected_event_count"),
+    [(True, 1), (False, 0), (None, 0)],
+    ids=["true", "false", "omitted"],
 )
-def test_modify_suppressed_without_expanded_events(
+def test_modify_respects_expanded_event_setting(
     collection,
     show_expanded,
+    expected_event_count,
 ):
-    """Suppress a Modify event when expanded events are false or omitted."""
-    _create_ttl_index(collection)
+    """Apply collMod in every mode and expose its event only when requested."""
+    create_ttl_index(collection)
 
     with open_change_stream(
         collection,
@@ -165,12 +197,7 @@ def test_modify_suppressed_without_expanded_events(
         )
         events = collect_until_marker(stream, collection)
     result = {
-        "commandSucceeded": _command_succeeded(command_result),
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            collection.name,
-        ),
+        **modify_result(command_result, events, collection),
         "finalTtl": index_specification(
             collection,
             "createdAt_1",
@@ -181,10 +208,10 @@ def test_modify_suppressed_without_expanded_events(
         result,
         {
             "commandSucceeded": Eq(True),
-            "modifyEvents": Len(0),
-            "finalTtl": [Gte(7200), Lte(7200)],
+            "modifyEvents": Len(expected_event_count),
+            "finalTtl": Eq(7200),
         },
-        msg=("showExpandedEvents false or omitted should suppress the " "Modify event"),
+        msg="showExpandedEvents should control only Modify-event visibility",
         raw_res=True,
     )
 
@@ -194,7 +221,7 @@ def test_modify_suppressed_without_expanded_events(
 @pytest.mark.index
 def test_modify_resume_after_returns_later_event(collection):
     """Resume after one Modify token and return only the later modification."""
-    _create_ttl_index(collection)
+    create_ttl_index(collection)
     with open_change_stream(collection) as stream:
         first_command_result = execute_command(
             collection,
@@ -217,14 +244,18 @@ def test_modify_resume_after_returns_later_event(collection):
             _ttl_command(collection, 9000),
         )
         resumed_events = collect_until_marker(resumed, collection)
+    resumed_modify_events = modify_events(
+        resumed_events,
+        collection.database.name,
+        collection.name,
+    )
     result = {
-        "firstCommandSucceeded": _command_succeeded(first_command_result),
+        "firstCommandSucceeded": command_succeeded(first_command_result),
         "firstModifyEvents": first_modify_events,
-        "secondCommandSucceeded": _command_succeeded(command_result),
-        "modifyEvents": modify_events(
-            resumed_events,
-            collection.database.name,
-            collection.name,
+        "secondCommandSucceeded": command_succeeded(command_result),
+        "modifyEvents": resumed_modify_events,
+        "tokenChanged": (
+            bool(resumed_modify_events) and resumed_modify_events[0]["_id"] != first_token
         ),
     }
 
@@ -235,15 +266,9 @@ def test_modify_resume_after_returns_later_event(collection):
             "firstModifyEvents": Len(1),
             "secondCommandSucceeded": Eq(True),
             "modifyEvents": Len(1),
-            "modifyEvents.0._id": Ne(first_token),
-            "modifyEvents.0.operationDescription.index.expireAfterSeconds": [
-                Gte(9000),
-                Lte(9000),
-            ],
-            "modifyEvents.0.stateBeforeChange.indexOptions.expireAfterSeconds": [
-                Gte(7200),
-                Lte(7200),
-            ],
+            "tokenChanged": Eq(True),
+            "modifyEvents.0.operationDescription.index.expireAfterSeconds": Eq(Int64(9000)),
+            "modifyEvents.0.stateBeforeChange.indexOptions.expireAfterSeconds": Eq(Int64(7200)),
         },
         msg="resumeAfter a Modify token should return only the later Modify event",
         raw_res=True,
@@ -255,7 +280,7 @@ def test_modify_resume_after_returns_later_event(collection):
 @pytest.mark.index
 def test_modify_start_after_returns_later_event(collection):
     """Start after one Modify token and return only the later modification."""
-    _create_ttl_index(collection)
+    create_ttl_index(collection)
     with open_change_stream(collection) as stream:
         first_command_result = execute_command(
             collection,
@@ -269,23 +294,35 @@ def test_modify_start_after_returns_later_event(collection):
     )
     first_token = first_modify_events[0]["_id"]
 
-    with open_change_stream(
-        collection,
-        start_after=first_token,
-    ) as resumed:
-        second_command_result = execute_command(
+    start_after_error = None
+    second_command_result = None
+    resumed_events = []
+    try:
+        with open_change_stream(
             collection,
-            _ttl_command(collection, 9000),
-        )
-        resumed_events = collect_until_marker(resumed, collection)
+            start_after=first_token,
+        ) as resumed:
+            second_command_result = execute_command(
+                collection,
+                _ttl_command(collection, 9000),
+            )
+            resumed_events = collect_until_marker(resumed, collection)
+    except Exception as error:
+        start_after_error = error
+
+    resumed_modify_events = modify_events(
+        resumed_events,
+        collection.database.name,
+        collection.name,
+    )
     result = {
-        "firstCommandSucceeded": _command_succeeded(first_command_result),
+        "firstCommandSucceeded": command_succeeded(first_command_result),
         "firstModifyEvents": first_modify_events,
-        "secondCommandSucceeded": _command_succeeded(second_command_result),
-        "modifyEvents": modify_events(
-            resumed_events,
-            collection.database.name,
-            collection.name,
+        "startAfterCode": getattr(start_after_error, "code", None),
+        "secondCommandSucceeded": command_succeeded(second_command_result),
+        "modifyEvents": resumed_modify_events,
+        "tokenChanged": (
+            bool(resumed_modify_events) and resumed_modify_events[0]["_id"] != first_token
         ),
     }
 
@@ -294,17 +331,12 @@ def test_modify_start_after_returns_later_event(collection):
         {
             "firstCommandSucceeded": Eq(True),
             "firstModifyEvents": Len(1),
+            "startAfterCode": Eq(None),
             "secondCommandSucceeded": Eq(True),
             "modifyEvents": Len(1),
-            "modifyEvents.0._id": Ne(first_token),
-            "modifyEvents.0.operationDescription.index.expireAfterSeconds": [
-                Gte(9000),
-                Lte(9000),
-            ],
-            "modifyEvents.0.stateBeforeChange.indexOptions.expireAfterSeconds": [
-                Gte(7200),
-                Lte(7200),
-            ],
+            "tokenChanged": Eq(True),
+            "modifyEvents.0.operationDescription.index.expireAfterSeconds": Eq(Int64(9000)),
+            "modifyEvents.0.stateBeforeChange.indexOptions.expireAfterSeconds": Eq(Int64(7200)),
         },
         msg="startAfter a Modify token should return only the later Modify event",
         raw_res=True,
@@ -316,7 +348,7 @@ def test_modify_start_after_returns_later_event(collection):
 @pytest.mark.index
 def test_modify_start_at_operation_time_replays_event(collection):
     """Replay a Modify event from an operation time before the collMod."""
-    _create_ttl_index(collection)
+    create_ttl_index(collection)
 
     with open_change_stream(collection) as anchor:
         anchor_events = collect_until_marker(anchor, collection)
@@ -341,28 +373,15 @@ def test_modify_start_at_operation_time_replays_event(collection):
         start_at_operation_time=start_time,
     ) as replay:
         replayed_events = collect_until_marker(replay, collection)
-    result = {
-        "commandSucceeded": _command_succeeded(command_result),
-        "modifyEvents": modify_events(
-            replayed_events,
-            collection.database.name,
-            collection.name,
-        ),
-    }
+    result = modify_result(command_result, replayed_events, collection)
 
     assertProperties(
         result,
         {
             "commandSucceeded": Eq(True),
             "modifyEvents": Len(1),
-            "modifyEvents.0.operationDescription.index.expireAfterSeconds": [
-                Gte(7200),
-                Lte(7200),
-            ],
-            "modifyEvents.0.stateBeforeChange.indexOptions.expireAfterSeconds": [
-                Gte(3600),
-                Lte(3600),
-            ],
+            "modifyEvents.0.operationDescription.index.expireAfterSeconds": Eq(Int64(7200)),
+            "modifyEvents.0.stateBeforeChange.indexOptions.expireAfterSeconds": Eq(Int64(3600)),
         },
         msg="startAtOperationTime should replay the later Modify event",
         raw_res=True,

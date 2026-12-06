@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Callable
+
 import pytest
 
 from documentdb_tests.compatibility.tests.changeStreams.modify.utils.modify import (
-    modify_events,
+    modify_result,
 )
 from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream import (
     collect_until_marker,
@@ -13,7 +16,9 @@ from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream impo
 )
 from documentdb_tests.framework.assertions import assertProperties
 from documentdb_tests.framework.executor import execute_command
+from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.property_checks import Eq, Len
+from documentdb_tests.framework.test_case import BaseTestCase
 
 pytestmark = [
     pytest.mark.requires(change_streams=True),
@@ -22,34 +27,78 @@ pytestmark = [
 ]
 
 
+def _fixture_name(name: str) -> str:
+    """Return the fixture-provided namespace name unchanged."""
+    return name
+
+
+def _long_collection_name(name: str) -> str:
+    """Return a 64-character collection name."""
+    return (name + "_" + ("c" * 64))[:64]
+
+
+def _special_collection_name(name: str) -> str:
+    """Return a collection name containing punctuation and non-ASCII text."""
+    return f"{name}.éditions"
+
+
+def _long_database_name(name: str) -> str:
+    """Return a long database name while preserving the fixture's unique suffix."""
+    unique_suffix = name[-16:]
+    return ("d" * (62 - len(unique_suffix))) + "_" + unique_suffix
+
+
+def _special_database_name(name: str) -> str:
+    """Return a database name containing punctuation and non-ASCII text."""
+    return f"{name[:48]}-é"
+
+
+@dataclass(frozen=True)
+class NamespaceTestCase(BaseTestCase):
+    """Database and collection name builders for one namespace case."""
+
+    collection_name_builder: Callable[[str], str] = _fixture_name
+    database_name_builder: Callable[[str], str] | None = None
+
+
 # Property [Namespace Preservation]: Modify events retain compatible long and
 # special database and collection names.
+NAMESPACE_TESTS = [
+    NamespaceTestCase(
+        "long_collection",
+        collection_name_builder=_long_collection_name,
+        msg="a Modify event should preserve a long collection name",
+    ),
+    NamespaceTestCase(
+        "special_collection",
+        collection_name_builder=_special_collection_name,
+        msg="a Modify event should preserve a special collection name",
+    ),
+    NamespaceTestCase(
+        "long_database",
+        database_name_builder=_long_database_name,
+        msg="a Modify event should preserve a long database name",
+    ),
+    NamespaceTestCase(
+        "special_database",
+        database_name_builder=_special_database_name,
+        msg="a Modify event should preserve a special database name",
+    ),
+]
+
+
 @pytest.mark.index
 @pytest.mark.parametrize(
-    "namespace_kind",
-    [
-        "long_collection",
-        "special_collection",
-        "long_database",
-        "special_database",
-    ],
+    "test",
+    pytest_params(NAMESPACE_TESTS),
 )
-def test_modify_event_preserves_namespace(collection, register_db_cleanup, namespace_kind):
+def test_modify_event_preserves_namespace(collection, register_db_cleanup, test):
     """Preserve long and special database and collection names in the event."""
     target_database = collection.database
-    collection_name = collection.name
+    collection_name = test.collection_name_builder(collection.name)
 
-    if namespace_kind == "long_collection":
-        collection_name = (collection.name + "_" + ("c" * 64))[:64]
-    elif namespace_kind == "special_collection":
-        collection_name = f"{collection.name}.éditions"
-    elif namespace_kind == "long_database":
-        unique_suffix = target_database.name[-16:]
-        database_name = ("d" * (62 - len(unique_suffix))) + "_" + unique_suffix
-        register_db_cleanup(database_name)
-        target_database = target_database.client[database_name]
-    else:
-        database_name = f"{target_database.name[:48]}-é"
+    if test.database_name_builder is not None:
+        database_name = test.database_name_builder(target_database.name)
         register_db_cleanup(database_name)
         target_database = target_database.client[database_name]
 
@@ -73,16 +122,7 @@ def test_modify_event_preserves_namespace(collection, register_db_cleanup, names
             },
         )
         events = collect_until_marker(stream, target)
-    result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "modifyEvents": modify_events(
-            events,
-            target.database.name,
-            target.name,
-        ),
-    }
+    result = modify_result(command_result, events, target)
 
     assertProperties(
         result,
@@ -96,6 +136,6 @@ def test_modify_event_preserves_namespace(collection, register_db_cleanup, names
                 }
             ),
         },
-        msg=f"a Modify event should preserve the {namespace_kind} namespace",
+        msg=test.msg,
         raw_res=True,
     )

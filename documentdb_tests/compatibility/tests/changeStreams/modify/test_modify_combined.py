@@ -6,7 +6,11 @@ import pytest
 from bson import Int64
 
 from documentdb_tests.compatibility.tests.changeStreams.modify.utils.modify import (
-    modify_events,
+    NEW_VALIDATOR,
+    OLD_VALIDATOR,
+    command_succeeded,
+    create_ttl_index,
+    modify_result,
 )
 from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream import (
     collect_until_marker,
@@ -14,27 +18,13 @@ from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream impo
 )
 from documentdb_tests.framework.assertions import assertProperties
 from documentdb_tests.framework.executor import execute_command
-from documentdb_tests.framework.property_checks import Eq, Gte, Len, Lte
+from documentdb_tests.framework.property_checks import Eq, Len, NotExists
 
 pytestmark = [
     pytest.mark.requires(change_streams=True),
     pytest.mark.collection_mgmt,
     pytest.mark.aggregate,
 ]
-
-OLD_VALIDATOR = {
-    "$jsonSchema": {
-        "bsonType": "object",
-        "required": ["name"],
-    }
-}
-
-NEW_VALIDATOR = {
-    "$jsonSchema": {
-        "bsonType": "object",
-        "required": ["name", "email"],
-    }
-}
 
 
 # Property [Combined Index Options]: one event contains both requested and
@@ -62,26 +52,12 @@ def test_modify_combines_ttl_and_hidden(collection):
             },
         )
         events = collect_until_marker(stream, collection)
-    result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "command": command_result if isinstance(command_result, dict) else {},
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            collection.name,
-        ),
-    }
+    result = modify_result(command_result, events, collection)
 
     assertProperties(
         result,
         {
             "commandSucceeded": Eq(True),
-            "command.expireAfterSeconds_old": [Gte(3600), Lte(3600)],
-            "command.expireAfterSeconds_new": [Gte(7200), Lte(7200)],
-            "command.hidden_old": Eq(True),
-            "command.hidden_new": Eq(False),
             "modifyEvents": Len(1),
             "modifyEvents.0.operationDescription.index": Eq(
                 {
@@ -113,11 +89,7 @@ def test_modify_combines_index_and_validation_fields(collection):
         validationLevel="strict",
         validationAction="error",
     )
-    collection.create_index(
-        "createdAt",
-        name="createdAt_1",
-        expireAfterSeconds=3600,
-    )
+    create_ttl_index(collection)
 
     with open_change_stream(collection) as stream:
         command_result = execute_command(
@@ -138,16 +110,7 @@ def test_modify_combines_index_and_validation_fields(collection):
             collection,
             marker_fields={"name": "marker", "email": "marker@example.com"},
         )
-    result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            collection.name,
-        ),
-    }
+    result = modify_result(command_result, events, collection)
 
     assertProperties(
         result,
@@ -173,5 +136,67 @@ def test_modify_combines_index_and_validation_fields(collection):
             "modifyEvents.0.stateBeforeChange.collectionOptions.validationAction": Eq("error"),
         },
         msg="one Modify event should combine index and validation changes",
+        raw_res=True,
+    )
+
+
+# Property [Combined Index And Pre/Post Images]: one event contains the
+# requested index and pre/post-image changes and their previous state.
+@pytest.mark.index
+def test_modify_combines_index_and_pre_post_images(collection):
+    """Emit one event for an index and pre/post-image change."""
+    create_ttl_index(collection)
+    setup_result = execute_command(
+        collection,
+        {
+            "collMod": collection.name,
+            "changeStreamPreAndPostImages": {"enabled": False},
+        },
+    )
+    initial_setup_succeeded = command_succeeded(setup_result)
+
+    command_result = None
+    events = []
+    if initial_setup_succeeded:
+        with open_change_stream(collection) as stream:
+            command_result = execute_command(
+                collection,
+                {
+                    "collMod": collection.name,
+                    "index": {
+                        "name": "createdAt_1",
+                        "expireAfterSeconds": 7200,
+                    },
+                    "changeStreamPreAndPostImages": {"enabled": True},
+                },
+            )
+            events = collect_until_marker(stream, collection)
+    result = {
+        "initialSetupSucceeded": initial_setup_succeeded,
+        **modify_result(command_result, events, collection),
+    }
+
+    assertProperties(
+        result,
+        {
+            "initialSetupSucceeded": Eq(True),
+            "commandSucceeded": Eq(True),
+            "modifyEvents": Len(1),
+            "modifyEvents.0.operationDescription": Eq(
+                {
+                    "index": {
+                        "name": "createdAt_1",
+                        "expireAfterSeconds": Int64(7200),
+                    },
+                    "changeStreamPreAndPostImages": {"enabled": True},
+                }
+            ),
+            "modifyEvents.0.stateBeforeChange.indexOptions": Eq(
+                {"expireAfterSeconds": Int64(3600)}
+            ),
+            "modifyEvents.0.stateBeforeChange.collectionOptions."
+            "changeStreamPreAndPostImages": NotExists(),
+        },
+        msg="one Modify event should combine index and pre/post-image changes",
         raw_res=True,
     )

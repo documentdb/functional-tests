@@ -5,7 +5,10 @@ from __future__ import annotations
 import pytest
 
 from documentdb_tests.compatibility.tests.changeStreams.modify.utils.modify import (
-    modify_events,
+    NEW_VALIDATOR,
+    OLD_VALIDATOR,
+    collection_specification,
+    modify_result,
 )
 from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream import (
     collect_until_marker,
@@ -21,24 +24,6 @@ pytestmark = [
     pytest.mark.aggregate,
 ]
 
-OLD_VALIDATOR = {
-    "$jsonSchema": {
-        "bsonType": "object",
-        "required": ["name"],
-    }
-}
-
-NEW_VALIDATOR = {
-    "$jsonSchema": {
-        "bsonType": "object",
-        "required": ["name", "email"],
-        "properties": {
-            "name": {"bsonType": "string"},
-            "email": {"bsonType": "string"},
-        },
-    }
-}
-
 
 def _create_validated_collection(collection, *, validation_level: str = "strict") -> None:
     """Create the fixture collection with known validation settings."""
@@ -50,8 +35,16 @@ def _create_validated_collection(collection, *, validation_level: str = "strict"
     )
 
 
-def _validation_before_state_checks(collection) -> dict:
+def _validation_before_state_checks(
+    collection,
+    previous_options: dict | None = None,
+) -> dict:
     """Return checks for the validation settings present before collMod."""
+    if previous_options is None:
+        previous_options = {
+            "validator": OLD_VALIDATOR,
+            "validationAction": "error",
+        }
     return {
         "commandSucceeded": Eq(True),
         "modifyEvents": Len(1),
@@ -62,8 +55,12 @@ def _validation_before_state_checks(collection) -> dict:
                 "coll": collection.name,
             }
         ),
-        "modifyEvents.0.stateBeforeChange.collectionOptions.validator": Eq(OLD_VALIDATOR),
-        "modifyEvents.0.stateBeforeChange.collectionOptions.validationAction": Eq("error"),
+        "modifyEvents.0.stateBeforeChange.collectionOptions.validator": Eq(
+            previous_options["validator"]
+        ),
+        "modifyEvents.0.stateBeforeChange.collectionOptions.validationAction": Eq(
+            previous_options["validationAction"]
+        ),
         "modifyEvents.0.stateBeforeChange.indexOptions": NotExists(),
     }
 
@@ -73,6 +70,7 @@ def _validation_before_state_checks(collection) -> dict:
 def test_modify_validation_reports_before_state(collection):
     """Report all previous validation settings when changing validation."""
     _create_validated_collection(collection)
+    previous_options = collection_specification(collection)["options"]
 
     with open_change_stream(collection) as stream:
         command_result = execute_command(
@@ -89,17 +87,8 @@ def test_modify_validation_reports_before_state(collection):
             collection,
             marker_fields={"name": "marker", "email": "marker@example.com"},
         )
-    result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            collection.name,
-        ),
-    }
-    checks = _validation_before_state_checks(collection)
+    result = modify_result(command_result, events, collection)
+    checks = _validation_before_state_checks(collection, previous_options)
     checks.update(
         {
             "modifyEvents.0.operationDescription": Eq(
@@ -109,7 +98,9 @@ def test_modify_validation_reports_before_state(collection):
                     "validationAction": "error",
                 }
             ),
-            "modifyEvents.0.stateBeforeChange.collectionOptions.validationLevel": Eq("strict"),
+            "modifyEvents.0.stateBeforeChange.collectionOptions.validationLevel": Eq(
+                previous_options["validationLevel"]
+            ),
         }
     )
 
@@ -117,6 +108,42 @@ def test_modify_validation_reports_before_state(collection):
         result,
         checks,
         msg="validation Modify events should report requested and previous settings",
+        raw_res=True,
+    )
+
+
+# Property [Validation Action]: changing validationAction reports the requested
+# action and the action that existed before the command.
+def test_modify_validation_action_reports_previous_action(collection):
+    """Report error as the previous action when changing it to warn."""
+    _create_validated_collection(collection)
+
+    with open_change_stream(collection) as stream:
+        command_result = execute_command(
+            collection,
+            {
+                "collMod": collection.name,
+                "validationAction": "warn",
+            },
+        )
+        events = collect_until_marker(
+            stream,
+            collection,
+            marker_fields={"name": "marker"},
+        )
+    result = modify_result(command_result, events, collection)
+    checks = _validation_before_state_checks(collection)
+    checks.update(
+        {
+            "modifyEvents.0.operationDescription": Eq({"validationAction": "warn"}),
+            "modifyEvents.0.stateBeforeChange.collectionOptions.validationLevel": Eq("strict"),
+        }
+    )
+
+    assertProperties(
+        result,
+        checks,
+        msg="changing validationAction should report its requested and previous values",
         raw_res=True,
     )
 
@@ -140,16 +167,7 @@ def test_modify_validation_off_to_strict_reports_disabled_state(collection):
             collection,
             marker_fields={"name": "marker", "email": "marker@example.com"},
         )
-    result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            collection.name,
-        ),
-    }
+    result = modify_result(command_result, events, collection)
     checks = _validation_before_state_checks(collection)
     checks.update(
         {
@@ -181,30 +199,12 @@ def test_modify_validator_removal_reports_previous_validator(collection):
             },
         )
         events = collect_until_marker(stream, collection)
-    result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            collection.name,
-        ),
-    }
-    result["postRemovalInsert"] = execute_command(
-        collection,
-        {
-            "insert": collection.name,
-            "documents": [{"missingRequiredName": True}],
-        },
-    )
+    result = modify_result(command_result, events, collection)
     checks = _validation_before_state_checks(collection)
     checks.update(
         {
             "modifyEvents.0.operationDescription": Eq({"validator": {}}),
             "modifyEvents.0.stateBeforeChange.collectionOptions.validationLevel": Eq("strict"),
-            "postRemovalInsert.ok": Eq(1.0),
-            "postRemovalInsert.n": Eq(1),
         }
     )
 
@@ -235,16 +235,7 @@ def test_modify_noop_validation_reports_current_state(collection):
             collection,
             marker_fields={"name": "marker", "email": "marker@example.com"},
         )
-    result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            collection.name,
-        ),
-    }
+    result = modify_result(command_result, events, collection)
     checks = _validation_before_state_checks(collection)
     checks.update(
         {

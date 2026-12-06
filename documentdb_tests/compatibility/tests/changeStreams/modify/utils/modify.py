@@ -9,6 +9,24 @@ from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream impo
 )
 from documentdb_tests.framework.executor import execute_command
 
+OLD_VALIDATOR = {
+    "$jsonSchema": {
+        "bsonType": "object",
+        "required": ["name"],
+    }
+}
+
+NEW_VALIDATOR = {
+    "$jsonSchema": {
+        "bsonType": "object",
+        "required": ["name", "email"],
+        "properties": {
+            "name": {"bsonType": "string"},
+            "email": {"bsonType": "string"},
+        },
+    }
+}
+
 
 def modify_events(
     events: list[dict[str, Any]],
@@ -28,6 +46,33 @@ def modify_events(
     ]
 
 
+def modify_result(command_result, events, collection) -> dict[str, Any]:
+    """Return the command outcome and Modify events for one collection."""
+    return {
+        "commandSucceeded": command_succeeded(command_result),
+        "commandCode": getattr(command_result, "code", None),
+        "modifyEvents": modify_events(
+            events,
+            collection.database.name,
+            collection.name,
+        ),
+    }
+
+
+def command_succeeded(command_result) -> bool:
+    """Return whether execute_command returned a successful command document."""
+    return isinstance(command_result, dict) and command_result.get("ok") == 1
+
+
+def create_ttl_index(collection, ttl: int = 3600) -> None:
+    """Create the TTL index shared by Modify-event tests."""
+    collection.create_index(
+        "createdAt",
+        name="createdAt_1",
+        expireAfterSeconds=ttl,
+    )
+
+
 def index_specification(collection, index_name: str) -> dict[str, Any]:
     """Read one index specification in the shape returned by listIndexes."""
     result = command_result_or_raise(
@@ -42,8 +87,8 @@ def index_specification(collection, index_name: str) -> dict[str, Any]:
     raise LookupError(f"index {index_name!r} was not returned by listIndexes")
 
 
-def collection_uuid(collection):
-    """Return the collection UUID reported by listCollections."""
+def collection_specification(collection) -> dict[str, Any]:
+    """Return one collection entry in the shape reported by listCollections."""
     result = command_result_or_raise(
         execute_command(
             collection,
@@ -53,4 +98,4 @@ def collection_uuid(collection):
             },
         )
     )
-    return result["cursor"]["firstBatch"][0]["info"].get("uuid")
+    return dict(result["cursor"]["firstBatch"][0])

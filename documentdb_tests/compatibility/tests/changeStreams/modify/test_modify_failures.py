@@ -5,8 +5,9 @@ from __future__ import annotations
 import pytest
 
 from documentdb_tests.compatibility.tests.changeStreams.modify.utils.modify import (
+    create_ttl_index,
     index_specification,
-    modify_events,
+    modify_result,
 )
 from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream import (
     collect_until_marker,
@@ -32,11 +33,7 @@ pytestmark = [
 @pytest.mark.index
 def test_missing_index_collmod_emits_no_modify_event(collection):
     """Fail without an event or a change to the existing TTL index."""
-    collection.create_index(
-        "createdAt",
-        name="createdAt_1",
-        expireAfterSeconds=3600,
-    )
+    create_ttl_index(collection)
 
     with open_change_stream(collection) as stream:
         command_result = execute_command(
@@ -51,12 +48,7 @@ def test_missing_index_collmod_emits_no_modify_event(collection):
         )
         events = collect_until_marker(stream, collection)
     result = {
-        "commandCode": getattr(command_result, "code", None),
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            collection.name,
-        ),
+        **modify_result(command_result, events, collection),
         "existingIndexTtl": index_specification(
             collection,
             "createdAt_1",
@@ -79,11 +71,7 @@ def test_missing_index_collmod_emits_no_modify_event(collection):
 # Modify event, without changing the existing TTL index.
 def test_invalid_collmod_emits_no_modify_event(collection):
     """Fail without an event or a change to the existing TTL index."""
-    collection.create_index(
-        "createdAt",
-        name="createdAt_1",
-        expireAfterSeconds=3600,
-    )
+    create_ttl_index(collection)
 
     with open_change_stream(collection) as stream:
         command_result = execute_command(
@@ -95,12 +83,7 @@ def test_invalid_collmod_emits_no_modify_event(collection):
         )
         events = collect_until_marker(stream, collection)
     result = {
-        "commandCode": getattr(command_result, "code", None),
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            collection.name,
-        ),
+        **modify_result(command_result, events, collection),
         "existingIndexTtl": index_specification(
             collection,
             "createdAt_1",
@@ -126,11 +109,7 @@ def test_collection_drop_emits_no_dependent_modify_event(
     collection,
 ):
     """Do not emit a Modify event when a collection is dropped."""
-    collection.create_index(
-        "createdAt",
-        name="createdAt_1",
-        expireAfterSeconds=3600,
-    )
+    create_ttl_index(collection)
     marker_collection = database_client[f"{collection.name}_marker"]
     marker_collection.insert_one({"setup": True})
 
@@ -142,9 +121,7 @@ def test_collection_drop_emits_no_dependent_modify_event(
         events = collect_until_marker(stream, marker_collection)
 
     result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
+        **modify_result(command_result, events, collection),
         "collectionDropEvents": [
             event
             for event in events
@@ -155,11 +132,6 @@ def test_collection_drop_emits_no_dependent_modify_event(
                 "coll": collection.name,
             }
         ],
-        "modifyEvents": modify_events(
-            events,
-            database_client.name,
-            collection.name,
-        ),
     }
 
     assertProperties(
@@ -180,11 +152,7 @@ def test_collection_drop_emits_no_dependent_modify_event(
 def test_other_collection_stream_receives_no_modify_event(collection):
     """Do not deliver a Modify event to a different collection stream."""
     other_collection = collection.database[f"{collection.name}_other"]
-    collection.create_index(
-        "createdAt",
-        name="createdAt_1",
-        expireAfterSeconds=3600,
-    )
+    create_ttl_index(collection)
     other_collection.insert_one({"setup": True})
 
     with open_change_stream(other_collection) as stream:
@@ -201,14 +169,7 @@ def test_other_collection_stream_receives_no_modify_event(collection):
         events = collect_until_marker(stream, other_collection)
 
     result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            collection.name,
-        ),
+        **modify_result(command_result, events, collection),
         "finalTtl": index_specification(
             collection,
             "createdAt_1",

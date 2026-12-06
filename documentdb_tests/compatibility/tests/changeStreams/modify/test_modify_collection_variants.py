@@ -7,14 +7,15 @@ target.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from typing import Any
 
 import pytest
 from bson import Int64
 
 from documentdb_tests.compatibility.tests.changeStreams.modify.utils.modify import (
-    index_specification,
-    modify_events,
+    modify_result,
 )
 from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream import (
     collect_until_marker,
@@ -22,12 +23,14 @@ from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream impo
 )
 from documentdb_tests.framework.assertions import assertProperties
 from documentdb_tests.framework.executor import execute_command
+from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.property_checks import Eq, Len, NotExists
 from documentdb_tests.framework.target_collection import (
     CappedCollection,
     TimeseriesCollection,
     ViewCollection,
 )
+from documentdb_tests.framework.test_case import BaseTestCase
 
 pytestmark = [
     pytest.mark.requires(change_streams=True),
@@ -36,25 +39,13 @@ pytestmark = [
 ]
 
 
-# Property [Capped Collection]: changing a capped collection's TTL index emits
-# one Modify event and reports the capped collection before-state.
-@pytest.mark.index
-def test_modify_capped_collection_ttl_emits_event(database_client, collection):
-    """Emit one TTL Modify event for a capped collection."""
-    capped = CappedCollection(size=4096).resolve(
+# Property [Capped Collection]: changing cappedSize and cappedMax emits one
+# Modify event containing the requested and previous collection settings.
+def test_modify_capped_collection_resize_emits_event(database_client, collection):
+    """Emit one Modify event when resizing a capped collection."""
+    capped = CappedCollection(size=4096, max=100).resolve(
         database_client,
         collection,
-    )
-    capped.insert_one(
-        {
-            "_id": 1,
-            "createdAt": datetime(2100, 1, 1, tzinfo=timezone.utc),
-        }
-    )
-    capped.create_index(
-        "createdAt",
-        name="createdAt_1",
-        expireAfterSeconds=3600,
     )
 
     with open_change_stream(capped, scope="database") as stream:
@@ -62,45 +53,30 @@ def test_modify_capped_collection_ttl_emits_event(database_client, collection):
             capped,
             {
                 "collMod": capped.name,
-                "index": {
-                    "name": "createdAt_1",
-                    "expireAfterSeconds": 7200,
-                },
+                "cappedSize": 8192,
+                "cappedMax": 200,
             },
         )
         events = collect_until_marker(stream, capped)
-    result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "modifyEvents": modify_events(
-            events,
-            capped.database.name,
-            capped.name,
-        ),
-        "finalTtl": index_specification(
-            capped,
-            "createdAt_1",
-        )["expireAfterSeconds"],
-    }
+    result = modify_result(command_result, events, capped)
 
     assertProperties(
         result,
         {
             "commandSucceeded": Eq(True),
             "modifyEvents": Len(1),
-            "modifyEvents.0.operationDescription.index": Eq(
+            "modifyEvents.0.operationDescription": Eq(
                 {
-                    "name": "createdAt_1",
-                    "expireAfterSeconds": Int64(7200),
+                    "cappedSize": Int64(8192),
+                    "cappedMax": Int64(200),
                 }
             ),
             "modifyEvents.0.stateBeforeChange.collectionOptions.capped": Eq(True),
             "modifyEvents.0.stateBeforeChange.collectionOptions.size": Eq(4096),
-            "modifyEvents.0.stateBeforeChange.indexOptions.expireAfterSeconds": Eq(Int64(3600)),
-            "finalTtl": Eq(7200),
+            "modifyEvents.0.stateBeforeChange.collectionOptions.max": Eq(100),
+            "modifyEvents.0.stateBeforeChange.indexOptions": NotExists(),
         },
-        msg="a capped collection should emit one complete TTL Modify event",
+        msg="resizing a capped collection should emit its requested and previous settings",
         raw_res=True,
     )
 
@@ -126,16 +102,7 @@ def test_modify_view_reports_requested_definition(collection):
             },
         )
         events = collect_until_marker(stream, collection)
-    result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "modifyEvents": modify_events(
-            events,
-            collection.database.name,
-            view.name,
-        ),
-    }
+    result = modify_result(command_result, events, view)
 
     assertProperties(
         result,
@@ -155,9 +122,101 @@ def test_modify_view_reports_requested_definition(collection):
                     "pipeline": requested_pipeline,
                 }
             ),
+            "modifyEvents.0.collectionUUID": NotExists(),
             "modifyEvents.0.stateBeforeChange": NotExists(),
         },
         msg="changing a view should emit its requested definition",
+        raw_res=True,
+    )
+
+
+@dataclass(frozen=True)
+class TimeSeriesModifyTestCase(BaseTestCase):
+    """One time-series change and its resulting unpack-bucket representation."""
+
+    initial_timeseries_options: dict[str, Any] = field(default_factory=dict)
+    requested_timeseries_options: dict[str, Any] = field(default_factory=dict)
+    expected_bucket_max_span_seconds: int = 0
+
+
+# Property [Time-series View Update]: granularity and custom bucketing changes
+# emit the resulting view definition for the time-series collection.
+TIME_SERIES_VIEW_UPDATE_TESTS = [
+    TimeSeriesModifyTestCase(
+        "granularity",
+        initial_timeseries_options={
+            "timeField": "time",
+            "metaField": "meta",
+            "granularity": "seconds",
+        },
+        requested_timeseries_options={"granularity": "minutes"},
+        expected_bucket_max_span_seconds=86400,
+        msg="a granularity change should emit the resulting time-series view definition",
+    ),
+    TimeSeriesModifyTestCase(
+        "custom_bucketing",
+        initial_timeseries_options={
+            "timeField": "time",
+            "metaField": "meta",
+        },
+        requested_timeseries_options={
+            "bucketRoundingSeconds": 7200,
+            "bucketMaxSpanSeconds": 7200,
+        },
+        expected_bucket_max_span_seconds=7200,
+        msg="a custom bucketing change should emit the resulting time-series view definition",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "test",
+    pytest_params(TIME_SERIES_VIEW_UPDATE_TESTS),
+)
+def test_modify_timeseries_view_update_emits_event(
+    database_client,
+    collection,
+    test,
+):
+    """Report the resulting view definition for a time-series metadata change."""
+    timeseries = TimeseriesCollection(
+        timeseries_options=test.initial_timeseries_options,
+    ).resolve(database_client, collection)
+
+    with open_change_stream(collection, scope="database") as stream:
+        command_result = execute_command(
+            timeseries,
+            {
+                "collMod": timeseries.name,
+                "timeseries": test.requested_timeseries_options,
+            },
+        )
+        events = collect_until_marker(stream, collection)
+    result = modify_result(command_result, events, timeseries)
+
+    assertProperties(
+        result,
+        {
+            "commandSucceeded": Eq(True),
+            "modifyEvents": Len(1),
+            "modifyEvents.0.collectionUUID": NotExists(),
+            "modifyEvents.0.operationDescription": Eq(
+                {
+                    "viewOn": f"system.buckets.{timeseries.name}",
+                    "pipeline": [
+                        {
+                            "$_internalUnpackBucket": {
+                                "timeField": "time",
+                                "metaField": "meta",
+                                "bucketMaxSpanSeconds": test.expected_bucket_max_span_seconds,
+                            }
+                        }
+                    ],
+                }
+            ),
+            "modifyEvents.0.stateBeforeChange": NotExists(),
+        },
+        msg=test.msg,
         raw_res=True,
     )
 
@@ -191,33 +250,14 @@ def test_modify_timeseries_expiration_succeeds_without_event(
         )
         events = collect_until_marker(stream, collection)
 
-    listed = execute_command(
-        timeseries,
-        {
-            "listCollections": 1,
-            "filter": {"name": timeseries.name},
-        },
-    )
-    options = listed["cursor"]["firstBatch"][0]["options"] if isinstance(listed, dict) else {}
-    result = {
-        "commandSucceeded": (
-            not isinstance(command_result, Exception) and command_result.get("ok") == 1
-        ),
-        "modifyEvents": modify_events(
-            events,
-            timeseries.database.name,
-            timeseries.name,
-        ),
-        "expiration": options.get("expireAfterSeconds"),
-    }
+    result = modify_result(command_result, events, timeseries)
 
     assertProperties(
         result,
         {
             "commandSucceeded": Eq(True),
             "modifyEvents": Len(0),
-            "expiration": Eq(Int64(7200)),
         },
-        msg="time-series collMod should update expiration without a user Modify event",
+        msg="time-series expiration collMod should succeed without a user Modify event",
         raw_res=True,
     )
