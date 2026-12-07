@@ -1,8 +1,8 @@
 """
 $sinh results.
 
-Tests $sinh results for int, long, double and Decimal128 input, null and missing input,
-NaN, -0.0 and infinite input. Expected values are MongoDB's.
+Tests $sinh results, grouped by property: Numeric Types, Zero and Sign, Null and
+Missing, Non-Finite, Precision Boundaries and Expression Types.
 """
 
 import pytest
@@ -19,19 +19,27 @@ from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DECIMAL128_HALF,
     DECIMAL128_INFINITY,
+    DECIMAL128_MAX,
+    DECIMAL128_MAX_NEGATIVE,
+    DECIMAL128_MIN,
+    DECIMAL128_MIN_POSITIVE,
     DECIMAL128_NAN,
     DECIMAL128_NEGATIVE_INFINITY,
+    DECIMAL128_NEGATIVE_ZERO,
     DECIMAL128_ZERO,
     DOUBLE_HALF,
     DOUBLE_MAX,
+    DOUBLE_MIN_SUBNORMAL,
     DOUBLE_NEGATIVE_ZERO,
+    DOUBLE_ZERO,
     FLOAT_INFINITY,
     FLOAT_NAN,
     FLOAT_NEGATIVE_INFINITY,
     MISSING,
 )
 
-SINH_BASIC_TESTS: list[ExpressionTestCase] = [
+# Property [Numeric Types]: each numeric input type returns the operator's result type.
+SINH_NUMERIC_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "int_one",
         expression={"$sinh": 1},
@@ -68,6 +76,22 @@ SINH_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=Decimal128("-3.626860407847018767668213982801262"),
         msg="Should return the Decimal128 result for a Decimal128 input of -2",
     ),
+]
+
+# Property [Zero and Sign]: positive and negative zero inputs, as double and Decimal128.
+SINH_ZERO_AND_SIGN_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "double_zero",
+        expression={"$sinh": DOUBLE_ZERO},
+        expected=DOUBLE_ZERO,
+        msg="Should return 0.0 for a double zero",
+    ),
+    ExpressionTestCase(
+        "negative_zero",
+        expression={"$sinh": DOUBLE_NEGATIVE_ZERO},
+        expected=DOUBLE_NEGATIVE_ZERO,
+        msg="Should return -0.0 for -0.0",
+    ),
     ExpressionTestCase(
         "decimal128_zero",
         expression={"$sinh": DECIMAL128_ZERO},
@@ -75,11 +99,15 @@ SINH_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return a Decimal128 zero for Decimal128 zero",
     ),
     ExpressionTestCase(
-        "double_max",
-        expression={"$sinh": DOUBLE_MAX},
-        expected=FLOAT_INFINITY,
-        msg="Should return Infinity for the largest double",
+        "decimal128_negative_zero",
+        expression={"$sinh": DECIMAL128_NEGATIVE_ZERO},
+        expected=Decimal128("-0E-40"),
+        msg="Should return a Decimal128 zero for Decimal128 -0",
     ),
+]
+
+# Property [Null and Missing]: a null or missing input returns null.
+SINH_NULL_AND_MISSING_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "null",
         expression={"$sinh": None},
@@ -92,6 +120,10 @@ SINH_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=None,
         msg="Should return null for a missing field",
     ),
+]
+
+# Property [Non-Finite]: non-finite inputs.
+SINH_NON_FINITE_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "double_nan",
         expression={"$sinh": FLOAT_NAN},
@@ -103,12 +135,6 @@ SINH_BASIC_TESTS: list[ExpressionTestCase] = [
         expression={"$sinh": DECIMAL128_NAN},
         expected=DECIMAL128_NAN,
         msg="Should return Decimal128 NaN for Decimal128 NaN",
-    ),
-    ExpressionTestCase(
-        "negative_zero",
-        expression={"$sinh": DOUBLE_NEGATIVE_ZERO},
-        expected=-0.0,
-        msg="Should return -0.0 for -0.0",
     ),
     ExpressionTestCase(
         "double_infinity",
@@ -148,6 +174,63 @@ SINH_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=DECIMAL128_INFINITY,
         msg="Should return Decimal128 Infinity for Decimal128 Infinity read from a field",
     ),
+]
+
+# Property [Precision Boundaries]: inputs at the double and Decimal128 representable limits.
+SINH_PRECISION_BOUNDARIES_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "double_max",
+        expression={"$sinh": DOUBLE_MAX},
+        expected=FLOAT_INFINITY,
+        msg="Should return Infinity for the largest double",
+    ),
+    ExpressionTestCase(
+        "double_min_subnormal",
+        expression={"$sinh": DOUBLE_MIN_SUBNORMAL},
+        expected=5e-324,
+        msg="Should return the double result for the smallest subnormal double",
+    ),
+    ExpressionTestCase(
+        "decimal128_max",
+        expression={"$sinh": DECIMAL128_MAX},
+        expected=DECIMAL128_INFINITY,
+        msg="Should return Decimal128 Infinity for the largest Decimal128",
+    ),
+    ExpressionTestCase(
+        "decimal128_min",
+        expression={"$sinh": DECIMAL128_MIN},
+        expected=DECIMAL128_NEGATIVE_INFINITY,
+        msg="Should return Decimal128 -Infinity for the most negative Decimal128",
+    ),
+    ExpressionTestCase(
+        "decimal128_min_positive",
+        expression={"$sinh": DECIMAL128_MIN_POSITIVE},
+        expected=Decimal128("1E-6176"),
+        msg="Should return the Decimal128 result for the smallest positive Decimal128",
+    ),
+    ExpressionTestCase(
+        "decimal128_max_negative",
+        expression={"$sinh": DECIMAL128_MAX_NEGATIVE},
+        expected=Decimal128("-1E-6176"),
+        msg="Should return the Decimal128 result for the negative Decimal128 closest to zero",
+    ),
+]
+
+# Property [Expression Types]: field paths, self-nesting, object and array expressions as input.
+SINH_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "field_input",
+        expression={"$sinh": "$v"},
+        doc={"v": DOUBLE_HALF},
+        expected=0.5210953054937474,
+        msg="Should return the double result for a value read from a field",
+    ),
+    ExpressionTestCase(
+        "nested_expression",
+        expression={"$sinh": {"$sinh": DOUBLE_HALF}},
+        expected=0.5450006351564807,
+        msg="Should return the double result for the operator nested in itself",
+    ),
     ExpressionTestCase(
         "single_element_array",
         expression={"$sinh": [DOUBLE_HALF]},
@@ -155,6 +238,15 @@ SINH_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return the double result for a single-element argument array",
     ),
 ]
+
+SINH_BASIC_TESTS = (
+    SINH_NUMERIC_TYPES_BASIC_TESTS
+    + SINH_ZERO_AND_SIGN_BASIC_TESTS
+    + SINH_NULL_AND_MISSING_BASIC_TESTS
+    + SINH_NON_FINITE_BASIC_TESTS
+    + SINH_PRECISION_BOUNDARIES_BASIC_TESTS
+    + SINH_EXPRESSION_TYPES_BASIC_TESTS
+)
 
 
 @pytest.mark.parametrize("test", pytest_params(SINH_BASIC_TESTS))

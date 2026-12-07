@@ -1,9 +1,8 @@
 """
 $radiansToDegrees results.
 
-Tests $radiansToDegrees results for int, long, double and Decimal128 input, null and
-missing input, NaN, -0.0, overflow and underflow at the double and Decimal128 limits and
-infinite input. Expected values are MongoDB's.
+Tests $radiansToDegrees results, grouped by property: Numeric Types, Zero and Sign, Null
+and Missing, Non-Finite, Precision Boundaries and Expression Types.
 """
 
 import pytest
@@ -21,22 +20,27 @@ from documentdb_tests.framework.test_constants import (
     DECIMAL128_HALF,
     DECIMAL128_INFINITY,
     DECIMAL128_MAX,
+    DECIMAL128_MAX_NEGATIVE,
+    DECIMAL128_MIN,
     DECIMAL128_MIN_POSITIVE,
     DECIMAL128_NAN,
     DECIMAL128_NEGATIVE_INFINITY,
+    DECIMAL128_NEGATIVE_ZERO,
     DECIMAL128_ZERO,
     DOUBLE_HALF,
     DOUBLE_MAX,
     DOUBLE_MIN_SUBNORMAL,
     DOUBLE_NEAR_MAX,
     DOUBLE_NEGATIVE_ZERO,
+    DOUBLE_ZERO,
     FLOAT_INFINITY,
     FLOAT_NAN,
     FLOAT_NEGATIVE_INFINITY,
     MISSING,
 )
 
-RADIANSTODEGREES_BASIC_TESTS: list[ExpressionTestCase] = [
+# Property [Numeric Types]: each numeric input type returns the operator's result type.
+RADIANSTODEGREES_NUMERIC_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "int_one",
         expression={"$radiansToDegrees": 1},
@@ -73,6 +77,22 @@ RADIANSTODEGREES_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=Decimal128("-114.5915590261646417535963096282103"),
         msg="Should return the Decimal128 result for a Decimal128 input of -2",
     ),
+]
+
+# Property [Zero and Sign]: positive and negative zero inputs, as double and Decimal128.
+RADIANSTODEGREES_ZERO_AND_SIGN_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "double_zero",
+        expression={"$radiansToDegrees": DOUBLE_ZERO},
+        expected=DOUBLE_ZERO,
+        msg="Should return 0.0 for a double zero",
+    ),
+    ExpressionTestCase(
+        "negative_zero",
+        expression={"$radiansToDegrees": DOUBLE_NEGATIVE_ZERO},
+        expected=DOUBLE_NEGATIVE_ZERO,
+        msg="Should return -0.0 for -0.0",
+    ),
     ExpressionTestCase(
         "decimal128_zero",
         expression={"$radiansToDegrees": DECIMAL128_ZERO},
@@ -80,11 +100,15 @@ RADIANSTODEGREES_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return a Decimal128 zero for Decimal128 zero",
     ),
     ExpressionTestCase(
-        "double_max",
-        expression={"$radiansToDegrees": DOUBLE_MAX},
-        expected=FLOAT_INFINITY,
-        msg="Should return Infinity for the largest double",
+        "decimal128_negative_zero",
+        expression={"$radiansToDegrees": DECIMAL128_NEGATIVE_ZERO},
+        expected=Decimal128("-0E-32"),
+        msg="Should return a Decimal128 zero for Decimal128 -0",
     ),
+]
+
+# Property [Null and Missing]: a null or missing input returns null.
+RADIANSTODEGREES_NULL_AND_MISSING_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "null",
         expression={"$radiansToDegrees": None},
@@ -97,6 +121,10 @@ RADIANSTODEGREES_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=None,
         msg="Should return null for a missing field",
     ),
+]
+
+# Property [Non-Finite]: non-finite inputs.
+RADIANSTODEGREES_NON_FINITE_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "double_nan",
         expression={"$radiansToDegrees": FLOAT_NAN},
@@ -108,12 +136,6 @@ RADIANSTODEGREES_BASIC_TESTS: list[ExpressionTestCase] = [
         expression={"$radiansToDegrees": DECIMAL128_NAN},
         expected=DECIMAL128_NAN,
         msg="Should return Decimal128 NaN for Decimal128 NaN",
-    ),
-    ExpressionTestCase(
-        "negative_zero",
-        expression={"$radiansToDegrees": DOUBLE_NEGATIVE_ZERO},
-        expected=-0.0,
-        msg="Should return -0.0 for -0.0",
     ),
     ExpressionTestCase(
         "double_infinity",
@@ -153,17 +175,15 @@ RADIANSTODEGREES_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=DECIMAL128_INFINITY,
         msg="Should return Decimal128 Infinity for Decimal128 Infinity read from a field",
     ),
+]
+
+# Property [Precision Boundaries]: inputs at the double and Decimal128 representable limits.
+RADIANSTODEGREES_PRECISION_BOUNDARIES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
-        "single_element_array",
-        expression={"$radiansToDegrees": [DOUBLE_HALF]},
-        expected=28.64788975654116,
-        msg="Should return the double result for a single-element argument array",
-    ),
-    ExpressionTestCase(
-        "double_near_max",
-        expression={"$radiansToDegrees": DOUBLE_NEAR_MAX},
+        "double_max",
+        expression={"$radiansToDegrees": DOUBLE_MAX},
         expected=FLOAT_INFINITY,
-        msg="Should return Infinity for a double near the largest double",
+        msg="Should return Infinity for the largest double",
     ),
     ExpressionTestCase(
         "double_min_subnormal",
@@ -178,12 +198,62 @@ RADIANSTODEGREES_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return Decimal128 Infinity for the largest Decimal128",
     ),
     ExpressionTestCase(
+        "decimal128_min",
+        expression={"$radiansToDegrees": DECIMAL128_MIN},
+        expected=DECIMAL128_NEGATIVE_INFINITY,
+        msg="Should return Decimal128 -Infinity for the most negative Decimal128",
+    ),
+    ExpressionTestCase(
         "decimal128_min_positive",
         expression={"$radiansToDegrees": DECIMAL128_MIN_POSITIVE},
         expected=Decimal128("5.7E-6175"),
         msg="Should return the Decimal128 result for the smallest positive Decimal128",
     ),
+    ExpressionTestCase(
+        "decimal128_max_negative",
+        expression={"$radiansToDegrees": DECIMAL128_MAX_NEGATIVE},
+        expected=Decimal128("-5.7E-6175"),
+        msg="Should return the Decimal128 result for the negative Decimal128 closest to zero",
+    ),
+    ExpressionTestCase(
+        "double_near_max",
+        expression={"$radiansToDegrees": DOUBLE_NEAR_MAX},
+        expected=FLOAT_INFINITY,
+        msg="Should return Infinity for a double near the largest double",
+    ),
 ]
+
+# Property [Expression Types]: field paths, self-nesting, object and array expressions as input.
+RADIANSTODEGREES_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "field_input",
+        expression={"$radiansToDegrees": "$v"},
+        doc={"v": DOUBLE_HALF},
+        expected=28.64788975654116,
+        msg="Should return the double result for a value read from a field",
+    ),
+    ExpressionTestCase(
+        "nested_expression",
+        expression={"$radiansToDegrees": {"$radiansToDegrees": DOUBLE_HALF}},
+        expected=1641.403175005872,
+        msg="Should return the double result for the operator nested in itself",
+    ),
+    ExpressionTestCase(
+        "single_element_array",
+        expression={"$radiansToDegrees": [DOUBLE_HALF]},
+        expected=28.64788975654116,
+        msg="Should return the double result for a single-element argument array",
+    ),
+]
+
+RADIANSTODEGREES_BASIC_TESTS = (
+    RADIANSTODEGREES_NUMERIC_TYPES_BASIC_TESTS
+    + RADIANSTODEGREES_ZERO_AND_SIGN_BASIC_TESTS
+    + RADIANSTODEGREES_NULL_AND_MISSING_BASIC_TESTS
+    + RADIANSTODEGREES_NON_FINITE_BASIC_TESTS
+    + RADIANSTODEGREES_PRECISION_BOUNDARIES_BASIC_TESTS
+    + RADIANSTODEGREES_EXPRESSION_TYPES_BASIC_TESTS
+)
 
 
 @pytest.mark.parametrize("test", pytest_params(RADIANSTODEGREES_BASIC_TESTS))

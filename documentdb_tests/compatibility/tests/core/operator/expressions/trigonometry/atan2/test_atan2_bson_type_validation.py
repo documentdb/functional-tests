@@ -52,7 +52,7 @@ REJECTION_CASES = generate_bson_rejection_test_cases(ATAN2_BSON_PARAMS)
 ACCEPTANCE_CASES = generate_bson_acceptance_test_cases(ATAN2_BSON_PARAMS)
 
 
-def _expression(spec):
+def _expression(spec: BsonTypeTestCase) -> dict:
     return {"$atan2": ["$value", 1]} if spec.keyword == "y" else {"$atan2": [1, "$value"]}
 
 

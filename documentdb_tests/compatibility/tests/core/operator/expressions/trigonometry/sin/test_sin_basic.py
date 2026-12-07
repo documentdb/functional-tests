@@ -1,8 +1,8 @@
 """
 $sin results.
 
-Tests $sin results for int, long, double and Decimal128 input, null and missing input,
-NaN, -0.0 and multiples of a quarter turn. Expected values are MongoDB's.
+Tests $sin results, grouped by property: Numeric Types, Zero and Sign, Null and Missing,
+Non-Finite, Precision Boundaries, Special Angles and Expression Types.
 """
 
 import math
@@ -20,16 +20,24 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DECIMAL128_HALF,
+    DECIMAL128_MAX,
+    DECIMAL128_MAX_NEGATIVE,
+    DECIMAL128_MIN,
+    DECIMAL128_MIN_POSITIVE,
     DECIMAL128_NAN,
+    DECIMAL128_NEGATIVE_ZERO,
     DECIMAL128_ZERO,
     DOUBLE_HALF,
     DOUBLE_MAX,
+    DOUBLE_MIN_SUBNORMAL,
     DOUBLE_NEGATIVE_ZERO,
+    DOUBLE_ZERO,
     FLOAT_NAN,
     MISSING,
 )
 
-SIN_BASIC_TESTS: list[ExpressionTestCase] = [
+# Property [Numeric Types]: each numeric input type returns the operator's result type.
+SIN_NUMERIC_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "int_one",
         expression={"$sin": 1},
@@ -66,18 +74,38 @@ SIN_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=Decimal128("-0.9092974268256816953960198659117449"),
         msg="Should return the Decimal128 result for a Decimal128 input of -2",
     ),
+]
+
+# Property [Zero and Sign]: positive and negative zero inputs, as double and Decimal128.
+SIN_ZERO_AND_SIGN_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "double_zero",
+        expression={"$sin": DOUBLE_ZERO},
+        expected=DOUBLE_ZERO,
+        msg="Should return 0.0 for a double zero",
+    ),
+    ExpressionTestCase(
+        "negative_zero",
+        expression={"$sin": DOUBLE_NEGATIVE_ZERO},
+        expected=DOUBLE_NEGATIVE_ZERO,
+        msg="Should return -0.0 for -0.0",
+    ),
     ExpressionTestCase(
         "decimal128_zero",
         expression={"$sin": DECIMAL128_ZERO},
-        expected=Decimal128("0"),
+        expected=DECIMAL128_ZERO,
         msg="Should return a Decimal128 zero for Decimal128 zero",
     ),
     ExpressionTestCase(
-        "double_max",
-        expression={"$sin": DOUBLE_MAX},
-        expected=0.004961954789184062,
-        msg="Should return the double result for the largest double",
+        "decimal128_negative_zero",
+        expression={"$sin": DECIMAL128_NEGATIVE_ZERO},
+        expected=DECIMAL128_NEGATIVE_ZERO,
+        msg="Should return a Decimal128 zero for Decimal128 -0",
     ),
+]
+
+# Property [Null and Missing]: a null or missing input returns null.
+SIN_NULL_AND_MISSING_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "null",
         expression={"$sin": None},
@@ -90,6 +118,10 @@ SIN_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=None,
         msg="Should return null for a missing field",
     ),
+]
+
+# Property [Non-Finite]: non-finite inputs.
+SIN_NON_FINITE_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "double_nan",
         expression={"$sin": FLOAT_NAN},
@@ -102,18 +134,50 @@ SIN_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=DECIMAL128_NAN,
         msg="Should return Decimal128 NaN for Decimal128 NaN",
     ),
+]
+
+# Property [Precision Boundaries]: inputs at the double and Decimal128 representable limits.
+SIN_PRECISION_BOUNDARIES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
-        "negative_zero",
-        expression={"$sin": DOUBLE_NEGATIVE_ZERO},
-        expected=-0.0,
-        msg="Should return -0.0 for -0.0",
+        "double_max",
+        expression={"$sin": DOUBLE_MAX},
+        expected=0.004961954789184062,
+        msg="Should return the double result for the largest double",
     ),
     ExpressionTestCase(
-        "single_element_array",
-        expression={"$sin": [DOUBLE_HALF]},
-        expected=0.479425538604203,
-        msg="Should return the double result for a single-element argument array",
+        "double_min_subnormal",
+        expression={"$sin": DOUBLE_MIN_SUBNORMAL},
+        expected=5e-324,
+        msg="Should return the double result for the smallest subnormal double",
     ),
+    ExpressionTestCase(
+        "decimal128_max",
+        expression={"$sin": DECIMAL128_MAX},
+        expected=Decimal128("0.5582907749092521238056875912416942"),
+        msg="Should return the Decimal128 result for the largest Decimal128",
+    ),
+    ExpressionTestCase(
+        "decimal128_min",
+        expression={"$sin": DECIMAL128_MIN},
+        expected=Decimal128("-0.5582907749092521238056875912416942"),
+        msg="Should return the Decimal128 result for the most negative Decimal128",
+    ),
+    ExpressionTestCase(
+        "decimal128_min_positive",
+        expression={"$sin": DECIMAL128_MIN_POSITIVE},
+        expected=Decimal128("1E-6176"),
+        msg="Should return the Decimal128 result for the smallest positive Decimal128",
+    ),
+    ExpressionTestCase(
+        "decimal128_max_negative",
+        expression={"$sin": DECIMAL128_MAX_NEGATIVE},
+        expected=Decimal128("-1E-6176"),
+        msg="Should return the Decimal128 result for the negative Decimal128 closest to zero",
+    ),
+]
+
+# Property [Special Angles]: multiples of a quarter turn.
+SIN_SPECIAL_ANGLES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "half_pi",
         expression={"$sin": math.pi / 2},
@@ -145,6 +209,39 @@ SIN_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return the Decimal128 result for a Decimal128 half-turn angle",
     ),
 ]
+
+# Property [Expression Types]: field paths, self-nesting, object and array expressions as input.
+SIN_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "field_input",
+        expression={"$sin": "$v"},
+        doc={"v": DOUBLE_HALF},
+        expected=0.479425538604203,
+        msg="Should return the double result for a value read from a field",
+    ),
+    ExpressionTestCase(
+        "nested_expression",
+        expression={"$sin": {"$sin": DOUBLE_HALF}},
+        expected=0.4612695550331807,
+        msg="Should return the double result for the operator nested in itself",
+    ),
+    ExpressionTestCase(
+        "single_element_array",
+        expression={"$sin": [DOUBLE_HALF]},
+        expected=0.479425538604203,
+        msg="Should return the double result for a single-element argument array",
+    ),
+]
+
+SIN_BASIC_TESTS = (
+    SIN_NUMERIC_TYPES_BASIC_TESTS
+    + SIN_ZERO_AND_SIGN_BASIC_TESTS
+    + SIN_NULL_AND_MISSING_BASIC_TESTS
+    + SIN_NON_FINITE_BASIC_TESTS
+    + SIN_PRECISION_BOUNDARIES_BASIC_TESTS
+    + SIN_SPECIAL_ANGLES_BASIC_TESTS
+    + SIN_EXPRESSION_TYPES_BASIC_TESTS
+)
 
 
 @pytest.mark.parametrize("test", pytest_params(SIN_BASIC_TESTS))

@@ -1,8 +1,8 @@
 """
 $tan results.
 
-Tests $tan results for int, long, double and Decimal128 input, null and missing input,
-NaN, -0.0 and multiples of a quarter turn. Expected values are MongoDB's.
+Tests $tan results, grouped by property: Numeric Types, Zero and Sign, Null and Missing,
+Non-Finite, Precision Boundaries, Special Angles and Expression Types.
 """
 
 import math
@@ -20,16 +20,24 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DECIMAL128_HALF,
+    DECIMAL128_MAX,
+    DECIMAL128_MAX_NEGATIVE,
+    DECIMAL128_MIN,
+    DECIMAL128_MIN_POSITIVE,
     DECIMAL128_NAN,
+    DECIMAL128_NEGATIVE_ZERO,
     DECIMAL128_ZERO,
     DOUBLE_HALF,
     DOUBLE_MAX,
+    DOUBLE_MIN_SUBNORMAL,
     DOUBLE_NEGATIVE_ZERO,
+    DOUBLE_ZERO,
     FLOAT_NAN,
     MISSING,
 )
 
-TAN_BASIC_TESTS: list[ExpressionTestCase] = [
+# Property [Numeric Types]: each numeric input type returns the operator's result type.
+TAN_NUMERIC_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "int_one",
         expression={"$tan": 1},
@@ -66,6 +74,22 @@ TAN_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=Decimal128("2.185039863261518991643306102313683"),
         msg="Should return the Decimal128 result for a Decimal128 input of -2",
     ),
+]
+
+# Property [Zero and Sign]: positive and negative zero inputs, as double and Decimal128.
+TAN_ZERO_AND_SIGN_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "double_zero",
+        expression={"$tan": DOUBLE_ZERO},
+        expected=DOUBLE_ZERO,
+        msg="Should return 0.0 for a double zero",
+    ),
+    ExpressionTestCase(
+        "negative_zero",
+        expression={"$tan": DOUBLE_NEGATIVE_ZERO},
+        expected=DOUBLE_NEGATIVE_ZERO,
+        msg="Should return -0.0 for -0.0",
+    ),
     ExpressionTestCase(
         "decimal128_zero",
         expression={"$tan": DECIMAL128_ZERO},
@@ -73,11 +97,15 @@ TAN_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return a Decimal128 zero for Decimal128 zero",
     ),
     ExpressionTestCase(
-        "double_max",
-        expression={"$tan": DOUBLE_MAX},
-        expected=-0.004962015874444895,
-        msg="Should return the double result for the largest double",
+        "decimal128_negative_zero",
+        expression={"$tan": DECIMAL128_NEGATIVE_ZERO},
+        expected=Decimal128("-0E-40"),
+        msg="Should return a Decimal128 zero for Decimal128 -0",
     ),
+]
+
+# Property [Null and Missing]: a null or missing input returns null.
+TAN_NULL_AND_MISSING_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "null",
         expression={"$tan": None},
@@ -90,6 +118,10 @@ TAN_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=None,
         msg="Should return null for a missing field",
     ),
+]
+
+# Property [Non-Finite]: non-finite inputs.
+TAN_NON_FINITE_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "double_nan",
         expression={"$tan": FLOAT_NAN},
@@ -102,18 +134,50 @@ TAN_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=DECIMAL128_NAN,
         msg="Should return Decimal128 NaN for Decimal128 NaN",
     ),
+]
+
+# Property [Precision Boundaries]: inputs at the double and Decimal128 representable limits.
+TAN_PRECISION_BOUNDARIES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
-        "negative_zero",
-        expression={"$tan": DOUBLE_NEGATIVE_ZERO},
-        expected=-0.0,
-        msg="Should return -0.0 for -0.0",
+        "double_max",
+        expression={"$tan": DOUBLE_MAX},
+        expected=-0.004962015874444895,
+        msg="Should return the double result for the largest double",
     ),
     ExpressionTestCase(
-        "single_element_array",
-        expression={"$tan": [DOUBLE_HALF]},
-        expected=0.5463024898437905,
-        msg="Should return the double result for a single-element argument array",
+        "double_min_subnormal",
+        expression={"$tan": DOUBLE_MIN_SUBNORMAL},
+        expected=5e-324,
+        msg="Should return the double result for the smallest subnormal double",
     ),
+    ExpressionTestCase(
+        "decimal128_max",
+        expression={"$tan": DECIMAL128_MAX},
+        expected=Decimal128("-0.6729270203682844056779140311680750"),
+        msg="Should return the Decimal128 result for the largest Decimal128",
+    ),
+    ExpressionTestCase(
+        "decimal128_min",
+        expression={"$tan": DECIMAL128_MIN},
+        expected=Decimal128("0.6729270203682844056779140311680750"),
+        msg="Should return the Decimal128 result for the most negative Decimal128",
+    ),
+    ExpressionTestCase(
+        "decimal128_min_positive",
+        expression={"$tan": DECIMAL128_MIN_POSITIVE},
+        expected=Decimal128("1E-6176"),
+        msg="Should return the Decimal128 result for the smallest positive Decimal128",
+    ),
+    ExpressionTestCase(
+        "decimal128_max_negative",
+        expression={"$tan": DECIMAL128_MAX_NEGATIVE},
+        expected=Decimal128("-1E-6176"),
+        msg="Should return the Decimal128 result for the negative Decimal128 closest to zero",
+    ),
+]
+
+# Property [Special Angles]: multiples of a quarter turn.
+TAN_SPECIAL_ANGLES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "half_pi",
         expression={"$tan": math.pi / 2},
@@ -145,6 +209,39 @@ TAN_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return the Decimal128 result for a Decimal128 half-turn angle",
     ),
 ]
+
+# Property [Expression Types]: field paths, self-nesting, object and array expressions as input.
+TAN_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "field_input",
+        expression={"$tan": "$v"},
+        doc={"v": DOUBLE_HALF},
+        expected=0.5463024898437905,
+        msg="Should return the double result for a value read from a field",
+    ),
+    ExpressionTestCase(
+        "nested_expression",
+        expression={"$tan": {"$tan": DOUBLE_HALF}},
+        expected=0.6080293002236714,
+        msg="Should return the double result for the operator nested in itself",
+    ),
+    ExpressionTestCase(
+        "single_element_array",
+        expression={"$tan": [DOUBLE_HALF]},
+        expected=0.5463024898437905,
+        msg="Should return the double result for a single-element argument array",
+    ),
+]
+
+TAN_BASIC_TESTS = (
+    TAN_NUMERIC_TYPES_BASIC_TESTS
+    + TAN_ZERO_AND_SIGN_BASIC_TESTS
+    + TAN_NULL_AND_MISSING_BASIC_TESTS
+    + TAN_NON_FINITE_BASIC_TESTS
+    + TAN_PRECISION_BOUNDARIES_BASIC_TESTS
+    + TAN_SPECIAL_ANGLES_BASIC_TESTS
+    + TAN_EXPRESSION_TYPES_BASIC_TESTS
+)
 
 
 @pytest.mark.parametrize("test", pytest_params(TAN_BASIC_TESTS))

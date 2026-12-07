@@ -28,7 +28,8 @@ from documentdb_tests.framework.test_constants import (
     FLOAT_NEGATIVE_INFINITY,
 )
 
-COS_ERRORS_TESTS: list[ExpressionTestCase] = [
+# Property [Non-Finite]: non-finite inputs.
+COS_NON_FINITE_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "double_infinity",
         expression={"$cos": FLOAT_INFINITY},
@@ -67,6 +68,41 @@ COS_ERRORS_TESTS: list[ExpressionTestCase] = [
         error_code=TRIG_INPUT_OUT_OF_RANGE_ERROR,
         msg="Should reject Decimal128 Infinity read from a field with error 50989",
     ),
+]
+
+# Property [Expression Types]: field paths, self-nesting, object and array expressions as input.
+COS_EXPRESSION_TYPES_ERRORS_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "object_expression",
+        expression={"$cos": {"a": "$v"}},
+        doc={"v": DOUBLE_HALF},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg="Should reject an object expression with error 28765",
+    ),
+    ExpressionTestCase(
+        "composite_array_path",
+        expression={"$cos": "$a.b"},
+        doc={"a": [{"b": DOUBLE_HALF}, {"b": DOUBLE_HALF}]},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg="Should reject a field path resolving to an array of values with error 28765",
+    ),
+    ExpressionTestCase(
+        "nested_array_arg",
+        expression={"$cos": [[DOUBLE_HALF]]},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg="Should reject an array argument inside the argument array with error 28765",
+    ),
+    ExpressionTestCase(
+        "array_field",
+        expression={"$cos": "$v"},
+        doc={"v": [DOUBLE_HALF]},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg="Should reject a field holding an array with error 28765",
+    ),
+]
+
+# Property [Arity]: the operator takes exactly the documented number of arguments.
+COS_ARITY_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "arity_zero_args",
         expression={"$cos": []},
@@ -91,20 +127,11 @@ COS_ERRORS_TESTS: list[ExpressionTestCase] = [
         error_code=EXPRESSION_TYPE_MISMATCH_ERROR,
         msg="Should reject two null arguments with error 16020",
     ),
-    ExpressionTestCase(
-        "nested_array_arg",
-        expression={"$cos": [[DOUBLE_HALF]]},
-        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
-        msg="Should reject an array argument inside the argument array with error 28765",
-    ),
-    ExpressionTestCase(
-        "array_field",
-        expression={"$cos": "$v"},
-        doc={"v": [DOUBLE_HALF]},
-        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
-        msg="Should reject a field holding an array with error 28765",
-    ),
 ]
+
+COS_ERRORS_TESTS = (
+    COS_NON_FINITE_ERRORS_TESTS + COS_EXPRESSION_TYPES_ERRORS_TESTS + COS_ARITY_ERRORS_TESTS
+)
 
 
 @pytest.mark.parametrize("test", pytest_params(COS_ERRORS_TESTS))

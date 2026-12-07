@@ -22,7 +22,39 @@ from documentdb_tests.framework.test_constants import (
     DOUBLE_HALF,
 )
 
-TANH_ERRORS_TESTS: list[ExpressionTestCase] = [
+# Property [Expression Types]: field paths, self-nesting, object and array expressions as input.
+TANH_EXPRESSION_TYPES_ERRORS_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "object_expression",
+        expression={"$tanh": {"a": "$v"}},
+        doc={"v": DOUBLE_HALF},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg="Should reject an object expression with error 28765",
+    ),
+    ExpressionTestCase(
+        "composite_array_path",
+        expression={"$tanh": "$a.b"},
+        doc={"a": [{"b": DOUBLE_HALF}, {"b": DOUBLE_HALF}]},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg="Should reject a field path resolving to an array of values with error 28765",
+    ),
+    ExpressionTestCase(
+        "nested_array_arg",
+        expression={"$tanh": [[DOUBLE_HALF]]},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg="Should reject an array argument inside the argument array with error 28765",
+    ),
+    ExpressionTestCase(
+        "array_field",
+        expression={"$tanh": "$v"},
+        doc={"v": [DOUBLE_HALF]},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg="Should reject a field holding an array with error 28765",
+    ),
+]
+
+# Property [Arity]: the operator takes exactly the documented number of arguments.
+TANH_ARITY_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "arity_zero_args",
         expression={"$tanh": []},
@@ -47,20 +79,9 @@ TANH_ERRORS_TESTS: list[ExpressionTestCase] = [
         error_code=EXPRESSION_TYPE_MISMATCH_ERROR,
         msg="Should reject two null arguments with error 16020",
     ),
-    ExpressionTestCase(
-        "nested_array_arg",
-        expression={"$tanh": [[DOUBLE_HALF]]},
-        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
-        msg="Should reject an array argument inside the argument array with error 28765",
-    ),
-    ExpressionTestCase(
-        "array_field",
-        expression={"$tanh": "$v"},
-        doc={"v": [DOUBLE_HALF]},
-        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
-        msg="Should reject a field holding an array with error 28765",
-    ),
 ]
+
+TANH_ERRORS_TESTS = TANH_EXPRESSION_TYPES_ERRORS_TESTS + TANH_ARITY_ERRORS_TESTS
 
 
 @pytest.mark.parametrize("test", pytest_params(TANH_ERRORS_TESTS))
