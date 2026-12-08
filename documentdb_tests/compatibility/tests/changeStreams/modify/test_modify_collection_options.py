@@ -11,7 +11,6 @@ from dataclasses import dataclass
 import pytest
 
 from documentdb_tests.compatibility.tests.changeStreams.modify.utils.modify import (
-    collection_specification,
     command_succeeded,
     modify_result,
 )
@@ -38,6 +37,7 @@ class PrePostImageModifyTestCase(BaseTestCase):
 
     initially_enabled: bool = False
     requested_enabled: bool = False
+    expected_previous: dict[str, bool] | None = None
 
 
 # Property [Pre/Post Images]: enabling and disabling pre/post images reports
@@ -47,24 +47,28 @@ PRE_POST_IMAGE_MODIFY_TESTS = [
         "enable",
         initially_enabled=False,
         requested_enabled=True,
+        expected_previous=None,
         msg="enabling pre/post images should report an absent previous setting",
     ),
     PrePostImageModifyTestCase(
         "disable",
         initially_enabled=True,
         requested_enabled=False,
+        expected_previous={"enabled": True},
         msg="disabling pre/post images should report the previously enabled setting",
     ),
     PrePostImageModifyTestCase(
         "disabled_noop",
         initially_enabled=False,
         requested_enabled=False,
+        expected_previous=None,
         msg="requesting the existing disabled state should emit one Modify event",
     ),
     PrePostImageModifyTestCase(
         "enabled_noop",
         initially_enabled=True,
         requested_enabled=True,
+        expected_previous={"enabled": True},
         msg="requesting the existing enabled state should emit one Modify event",
     ),
 ]
@@ -87,7 +91,6 @@ def test_modify_pre_post_images_reports_previous_state(collection, test):
             },
         )
         initial_setup_succeeded = command_succeeded(setup_result)
-    previous_options = collection_specification(collection)["options"]
 
     command_result = None
     events = []
@@ -107,7 +110,6 @@ def test_modify_pre_post_images_reports_previous_state(collection, test):
         "initialSetupSucceeded": initial_setup_succeeded,
         **modify_result(command_result, events, collection),
     }
-    previous_value = previous_options.get("changeStreamPreAndPostImages")
 
     assertProperties(
         result,
@@ -124,7 +126,7 @@ def test_modify_pre_post_images_reports_previous_state(collection, test):
             ),
             "modifyEvents.0.stateBeforeChange.collectionOptions."
             "changeStreamPreAndPostImages": (
-                Eq(previous_value) if previous_value is not None else NotExists()
+                Eq(test.expected_previous) if test.expected_previous is not None else NotExists()
             ),
         },
         msg=test.msg,

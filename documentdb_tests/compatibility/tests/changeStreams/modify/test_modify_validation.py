@@ -7,7 +7,6 @@ import pytest
 from documentdb_tests.compatibility.tests.changeStreams.modify.utils.modify import (
     NEW_VALIDATOR,
     OLD_VALIDATOR,
-    collection_specification,
     modify_result,
 )
 from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream import (
@@ -35,16 +34,8 @@ def _create_validated_collection(collection, *, validation_level: str = "strict"
     )
 
 
-def _validation_before_state_checks(
-    collection,
-    previous_options: dict | None = None,
-) -> dict:
+def _validation_before_state_checks(collection) -> dict:
     """Return checks for the validation settings present before collMod."""
-    if previous_options is None:
-        previous_options = {
-            "validator": OLD_VALIDATOR,
-            "validationAction": "error",
-        }
     return {
         "commandSucceeded": Eq(True),
         "modifyEvents": Len(1),
@@ -55,12 +46,8 @@ def _validation_before_state_checks(
                 "coll": collection.name,
             }
         ),
-        "modifyEvents.0.stateBeforeChange.collectionOptions.validator": Eq(
-            previous_options["validator"]
-        ),
-        "modifyEvents.0.stateBeforeChange.collectionOptions.validationAction": Eq(
-            previous_options["validationAction"]
-        ),
+        "modifyEvents.0.stateBeforeChange.collectionOptions.validator": Eq(OLD_VALIDATOR),
+        "modifyEvents.0.stateBeforeChange.collectionOptions.validationAction": Eq("error"),
         "modifyEvents.0.stateBeforeChange.indexOptions": NotExists(),
     }
 
@@ -70,7 +57,6 @@ def _validation_before_state_checks(
 def test_modify_validation_reports_before_state(collection):
     """Report all previous validation settings when changing validation."""
     _create_validated_collection(collection)
-    previous_options = collection_specification(collection)["options"]
 
     with open_change_stream(collection) as stream:
         command_result = execute_command(
@@ -88,7 +74,7 @@ def test_modify_validation_reports_before_state(collection):
             marker_fields={"name": "marker", "email": "marker@example.com"},
         )
     result = modify_result(command_result, events, collection)
-    checks = _validation_before_state_checks(collection, previous_options)
+    checks = _validation_before_state_checks(collection)
     checks.update(
         {
             "modifyEvents.0.operationDescription": Eq(
@@ -98,9 +84,7 @@ def test_modify_validation_reports_before_state(collection):
                     "validationAction": "error",
                 }
             ),
-            "modifyEvents.0.stateBeforeChange.collectionOptions.validationLevel": Eq(
-                previous_options["validationLevel"]
-            ),
+            "modifyEvents.0.stateBeforeChange.collectionOptions.validationLevel": Eq("strict"),
         }
     )
 
