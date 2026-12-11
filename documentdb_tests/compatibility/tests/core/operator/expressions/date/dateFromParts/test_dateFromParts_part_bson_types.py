@@ -124,7 +124,7 @@ REJECTION_CASES = generate_bson_rejection_test_cases(DATEFROMPARTS_BSON_PARAMS)
 ACCEPTANCE_CASES = generate_bson_acceptance_test_cases(DATEFROMPARTS_BSON_PARAMS)
 
 
-def _expression(spec: DatePartBsonTypeTestCase, sample_value) -> dict:
+def _expression(spec: DatePartBsonTypeTestCase, sample_value: Any) -> dict:
     if spec.form == "field":
         value: Any = "$value"
     elif isinstance(sample_value, (list, dict)):
@@ -135,7 +135,9 @@ def _expression(spec: DatePartBsonTypeTestCase, sample_value) -> dict:
 
 
 @pytest.mark.parametrize("bson_type,sample_value,spec", REJECTION_CASES)
-def test_dateFromParts_part_bson_type_rejected(collection, bson_type, sample_value, spec):
+def test_dateFromParts_part_bson_type_rejected(
+    collection, bson_type: BsonType, sample_value: Any, spec: DatePartBsonTypeTestCase
+):
     """Verifies each $dateFromParts input rejects the BSON types it does not accept."""
     expression = _expression(spec, sample_value)
     if spec.form == "field":
@@ -150,7 +152,9 @@ def test_dateFromParts_part_bson_type_rejected(collection, bson_type, sample_val
 
 
 @pytest.mark.parametrize("bson_type,sample_value,spec", ACCEPTANCE_CASES)
-def test_dateFromParts_part_bson_type_accepted(collection, bson_type, sample_value, spec):
+def test_dateFromParts_part_bson_type_accepted(
+    collection, bson_type: BsonType, sample_value: Any, spec: DatePartBsonTypeTestCase
+):
     """Verifies each $dateFromParts input accepts its valid BSON types; null yields null."""
     expression = _expression(spec, sample_value)
     if spec.form == "field":

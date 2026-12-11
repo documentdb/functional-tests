@@ -40,6 +40,8 @@ from documentdb_tests.framework.test_constants import (
     FLOAT_INFINITY,
     FLOAT_NAN,
     FLOAT_NEGATIVE_INFINITY,
+    INT16_OVERFLOW,
+    INT16_UNDERFLOW,
     INT32_MAX,
     INT32_OVERFLOW,
     INT64_MAX,
@@ -273,66 +275,6 @@ DATEFROMPARTS_NON_INTEGRAL_OPTIONAL_FIELD_ERRORS_TESTS: list[ExpressionTestCase]
     ),
 ]
 
-# Property [Optional Field Type Rejection]: a non-numeric optional field is rejected.
-DATEFROMPARTS_OPTIONAL_FIELD_TYPE_REJECTION_ERRORS_TESTS: list[ExpressionTestCase] = [
-    ExpressionTestCase(
-        "day_array_literal",
-        expression={"$dateFromParts": {"year": 2020, "day": [2]}},
-        error_code=DATEFROMPARTS_INVALID_TYPE_ERROR,
-        msg="Should reject a day array expression with error 40515",
-    ),
-    ExpressionTestCase(
-        "second_array_literal",
-        expression={"$dateFromParts": {"year": 2020, "second": [2]}},
-        error_code=DATEFROMPARTS_INVALID_TYPE_ERROR,
-        msg="Should reject a second array expression with error 40515",
-    ),
-    ExpressionTestCase(
-        "millisecond_array_literal",
-        expression={"$dateFromParts": {"year": 2020, "millisecond": [2]}},
-        error_code=DATEFROMPARTS_INVALID_TYPE_ERROR,
-        msg="Should reject a millisecond array expression with error 40515",
-    ),
-    ExpressionTestCase(
-        "isoWeek_array_literal",
-        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoWeek": [2]}},
-        error_code=DATEFROMPARTS_INVALID_TYPE_ERROR,
-        msg="Should reject an isoWeek array expression with error 40515",
-    ),
-]
-
-# Property [Array-Valued Path]: a field path resolving to an array is rejected.
-DATEFROMPARTS_ARRAY_VALUED_PATH_ERRORS_TESTS: list[ExpressionTestCase] = [
-    ExpressionTestCase(
-        "day_array_field",
-        expression={"$dateFromParts": {"year": 2020, "day": "$v"}},
-        doc={"v": [2]},
-        error_code=DATEFROMPARTS_INVALID_TYPE_ERROR,
-        msg="Should reject a day field holding an array with error 40515",
-    ),
-    ExpressionTestCase(
-        "second_array_field",
-        expression={"$dateFromParts": {"year": 2020, "second": "$v"}},
-        doc={"v": [2]},
-        error_code=DATEFROMPARTS_INVALID_TYPE_ERROR,
-        msg="Should reject a second field holding an array with error 40515",
-    ),
-    ExpressionTestCase(
-        "millisecond_array_field",
-        expression={"$dateFromParts": {"year": 2020, "millisecond": "$v"}},
-        doc={"v": [2]},
-        error_code=DATEFROMPARTS_INVALID_TYPE_ERROR,
-        msg="Should reject a millisecond field holding an array with error 40515",
-    ),
-    ExpressionTestCase(
-        "isoWeek_array_field",
-        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoWeek": "$v"}},
-        doc={"v": [2]},
-        error_code=DATEFROMPARTS_INVALID_TYPE_ERROR,
-        msg="Should reject an isoWeek field holding an array with error 40515",
-    ),
-]
-
 # Property [Out-of-Range Integer Conversion]: an optional field outside the 32-bit integer range is
 # rejected as out of range.
 DATEFROMPARTS_OUT_OF_RANGE_INTEGER_CONVERSION_ERRORS_TESTS: list[ExpressionTestCase] = [
@@ -401,6 +343,66 @@ DATEFROMPARTS_OUT_OF_RANGE_INTEGER_CONVERSION_ERRORS_TESTS: list[ExpressionTestC
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a month long just above the 32-bit range (field form) with error 31034",
     ),
+    ExpressionTestCase(
+        "month_double_above_int32",
+        expression={"$dateFromParts": {"year": 2020, "month": float(INT32_OVERFLOW)}},
+        error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
+        msg="Should reject a month double just above the 32-bit range with error 31034",
+    ),
+    ExpressionTestCase(
+        "hour_long_above_int32",
+        expression={"$dateFromParts": {"year": 2020, "hour": Int64(INT32_OVERFLOW)}},
+        error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
+        msg="Should reject an hour long just above the 32-bit range with error 31034",
+    ),
+    ExpressionTestCase(
+        "hour_double_above_int32",
+        expression={"$dateFromParts": {"year": 2020, "hour": float(INT32_OVERFLOW)}},
+        error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
+        msg="Should reject an hour double just above the 32-bit range with error 31034",
+    ),
+    ExpressionTestCase(
+        "minute_long_above_int32",
+        expression={"$dateFromParts": {"year": 2020, "minute": Int64(INT32_OVERFLOW)}},
+        error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
+        msg="Should reject a minute long just above the 32-bit range with error 31034",
+    ),
+    ExpressionTestCase(
+        "minute_double_above_int32",
+        expression={"$dateFromParts": {"year": 2020, "minute": float(INT32_OVERFLOW)}},
+        error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
+        msg="Should reject a minute double just above the 32-bit range with error 31034",
+    ),
+    ExpressionTestCase(
+        "isoWeek_long_above_int32",
+        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoWeek": Int64(INT32_OVERFLOW)}},
+        error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
+        msg="Should reject an isoWeek long just above the 32-bit range with error 31034",
+    ),
+    ExpressionTestCase(
+        "isoWeek_double_above_int32",
+        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoWeek": float(INT32_OVERFLOW)}},
+        error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
+        msg="Should reject an isoWeek double just above the 32-bit range with error 31034",
+    ),
+    ExpressionTestCase(
+        "isoDayOfWeek_long_above_int32",
+        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoDayOfWeek": Int64(INT32_OVERFLOW)}},
+        error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
+        msg="Should reject an isoDayOfWeek long just above the 32-bit range with error 31034",
+    ),
+    ExpressionTestCase(
+        "isoDayOfWeek_double_above_int32",
+        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoDayOfWeek": float(INT32_OVERFLOW)}},
+        error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
+        msg="Should reject an isoDayOfWeek double just above the 32-bit range with error 31034",
+    ),
+    ExpressionTestCase(
+        "isoWeekYear_double_above_int32",
+        expression={"$dateFromParts": {"isoWeekYear": float(INT32_OVERFLOW)}},
+        error_code=DATEFROMPARTS_ISO_WEEK_YEAR_OUT_OF_RANGE_ERROR,
+        msg="Should reject an isoWeekYear double just above the 32-bit range with error 31095",
+    ),
 ]
 
 # Property [Field Range]: month, day, hour, minute, isoWeek and isoDayOfWeek accept [-32768, 32767]
@@ -408,77 +410,77 @@ DATEFROMPARTS_OUT_OF_RANGE_INTEGER_CONVERSION_ERRORS_TESTS: list[ExpressionTestC
 DATEFROMPARTS_FIELD_RANGE_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "month_above_range_literal",
-        expression={"$dateFromParts": {"year": 2020, "month": 32768}},
+        expression={"$dateFromParts": {"year": 2020, "month": INT16_OVERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a month one above the 16-bit range (literal form) with error 31034",
     ),
     ExpressionTestCase(
         "month_above_range_field",
         expression={"$dateFromParts": {"year": 2020, "month": "$v"}},
-        doc={"v": 32768},
+        doc={"v": INT16_OVERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a month one above the 16-bit range (field form) with error 31034",
     ),
     ExpressionTestCase(
         "month_below_range",
-        expression={"$dateFromParts": {"year": 2020, "month": -32769}},
+        expression={"$dateFromParts": {"year": 2020, "month": INT16_UNDERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a month one below the 16-bit range with error 31034",
     ),
     ExpressionTestCase(
         "day_above_range_literal",
-        expression={"$dateFromParts": {"year": 2020, "day": 32768}},
+        expression={"$dateFromParts": {"year": 2020, "day": INT16_OVERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a day one above the 16-bit range (literal form) with error 31034",
     ),
     ExpressionTestCase(
         "day_above_range_field",
         expression={"$dateFromParts": {"year": 2020, "day": "$v"}},
-        doc={"v": 32768},
+        doc={"v": INT16_OVERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a day one above the 16-bit range (field form) with error 31034",
     ),
     ExpressionTestCase(
         "day_below_range",
-        expression={"$dateFromParts": {"year": 2020, "day": -32769}},
+        expression={"$dateFromParts": {"year": 2020, "day": INT16_UNDERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a day one below the 16-bit range with error 31034",
     ),
     ExpressionTestCase(
         "hour_above_range_literal",
-        expression={"$dateFromParts": {"year": 2020, "hour": 32768}},
+        expression={"$dateFromParts": {"year": 2020, "hour": INT16_OVERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
-        msg="Should reject a hour one above the 16-bit range (literal form) with error 31034",
+        msg="Should reject an hour one above the 16-bit range (literal form) with error 31034",
     ),
     ExpressionTestCase(
         "hour_above_range_field",
         expression={"$dateFromParts": {"year": 2020, "hour": "$v"}},
-        doc={"v": 32768},
+        doc={"v": INT16_OVERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
-        msg="Should reject a hour one above the 16-bit range (field form) with error 31034",
+        msg="Should reject an hour one above the 16-bit range (field form) with error 31034",
     ),
     ExpressionTestCase(
         "hour_below_range",
-        expression={"$dateFromParts": {"year": 2020, "hour": -32769}},
+        expression={"$dateFromParts": {"year": 2020, "hour": INT16_UNDERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
-        msg="Should reject a hour one below the 16-bit range with error 31034",
+        msg="Should reject an hour one below the 16-bit range with error 31034",
     ),
     ExpressionTestCase(
         "minute_above_range_literal",
-        expression={"$dateFromParts": {"year": 2020, "minute": 32768}},
+        expression={"$dateFromParts": {"year": 2020, "minute": INT16_OVERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a minute one above the 16-bit range (literal form) with error 31034",
     ),
     ExpressionTestCase(
         "minute_above_range_field",
         expression={"$dateFromParts": {"year": 2020, "minute": "$v"}},
-        doc={"v": 32768},
+        doc={"v": INT16_OVERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a minute one above the 16-bit range (field form) with error 31034",
     ),
     ExpressionTestCase(
         "minute_below_range",
-        expression={"$dateFromParts": {"year": 2020, "minute": -32769}},
+        expression={"$dateFromParts": {"year": 2020, "minute": INT16_UNDERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a minute one below the 16-bit range with error 31034",
     ),
@@ -490,73 +492,73 @@ DATEFROMPARTS_FIELD_RANGE_ERRORS_TESTS: list[ExpressionTestCase] = [
     ),
     ExpressionTestCase(
         "month_decimal128_above_range",
-        expression={"$dateFromParts": {"year": 2020, "month": Decimal128("32768")}},
+        expression={"$dateFromParts": {"year": 2020, "month": Decimal128(str(INT16_OVERFLOW))}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a Decimal128 month one above the 16-bit range with error 31034",
     ),
     ExpressionTestCase(
         "iso_hour_above_range",
         expression={"$dateFromParts": {"isoWeekYear": 2020, "hour": "$v"}},
-        doc={"v": 32768},
+        doc={"v": INT16_OVERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject an hour one above the 16-bit range with an ISO date with error 31034",
     ),
     ExpressionTestCase(
         "iso_minute_above_range",
         expression={"$dateFromParts": {"isoWeekYear": 2020, "minute": "$v"}},
-        doc={"v": 32768},
+        doc={"v": INT16_OVERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a minute one above the 16-bit range with an ISO date with error 31034",
     ),
     ExpressionTestCase(
         "isoWeek_above_range",
-        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoWeek": 32768}},
+        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoWeek": INT16_OVERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject an isoWeek one above the 16-bit range with error 31034",
     ),
     ExpressionTestCase(
         "isoDayOfWeek_below_range",
-        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoDayOfWeek": -32769}},
+        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoDayOfWeek": INT16_UNDERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject an isoDayOfWeek one below the 16-bit range with error 31034",
     ),
     ExpressionTestCase(
         "isoWeek_below_range",
-        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoWeek": -32769}},
+        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoWeek": INT16_UNDERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject an isoWeek below the 16-bit range with error 31034",
     ),
     ExpressionTestCase(
         "isoDayOfWeek_above_range",
-        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoDayOfWeek": 32768}},
+        expression={"$dateFromParts": {"isoWeekYear": 2020, "isoDayOfWeek": INT16_OVERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject an isoDayOfWeek above the 16-bit range with error 31034",
     ),
     ExpressionTestCase(
         "month_below_range_field",
         expression={"$dateFromParts": {"year": 2020, "month": "$v"}},
-        doc={"v": -32769},
+        doc={"v": INT16_UNDERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a month one below the 16-bit range (field form) with error 31034",
     ),
     ExpressionTestCase(
         "day_below_range_field",
         expression={"$dateFromParts": {"year": 2020, "day": "$v"}},
-        doc={"v": -32769},
+        doc={"v": INT16_UNDERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a day one below the 16-bit range (field form) with error 31034",
     ),
     ExpressionTestCase(
         "hour_below_range_field",
         expression={"$dateFromParts": {"year": 2020, "hour": "$v"}},
-        doc={"v": -32769},
+        doc={"v": INT16_UNDERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject an hour one below the 16-bit range (field form) with error 31034",
     ),
     ExpressionTestCase(
         "minute_below_range_field",
         expression={"$dateFromParts": {"year": 2020, "minute": "$v"}},
-        doc={"v": -32769},
+        doc={"v": INT16_UNDERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject a minute one below the 16-bit range (field form) with error 31034",
     ),
@@ -570,7 +572,7 @@ DATEFROMPARTS_FIELD_RANGE_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "month_decimal128_above_range_field",
         expression={"$dateFromParts": {"year": 2020, "month": "$v"}},
-        doc={"v": Decimal128("32768")},
+        doc={"v": Decimal128(str(INT16_OVERFLOW))},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg=(
             "Should reject a Decimal128 month one above the 16-bit range (field form) with error "
@@ -580,21 +582,21 @@ DATEFROMPARTS_FIELD_RANGE_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "isoWeek_above_range_field",
         expression={"$dateFromParts": {"isoWeekYear": 2020, "isoWeek": "$v"}},
-        doc={"v": 32768},
+        doc={"v": INT16_OVERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject an isoWeek one above the 16-bit range (field form) with error 31034",
     ),
     ExpressionTestCase(
         "isoWeek_below_range_field",
         expression={"$dateFromParts": {"isoWeekYear": 2020, "isoWeek": "$v"}},
-        doc={"v": -32769},
+        doc={"v": INT16_UNDERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject an isoWeek below the 16-bit range (field form) with error 31034",
     ),
     ExpressionTestCase(
         "isoDayOfWeek_below_range_field",
         expression={"$dateFromParts": {"isoWeekYear": 2020, "isoDayOfWeek": "$v"}},
-        doc={"v": -32769},
+        doc={"v": INT16_UNDERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg=(
             "Should reject an isoDayOfWeek one below the 16-bit range (field form) with error "
@@ -604,13 +606,13 @@ DATEFROMPARTS_FIELD_RANGE_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "isoDayOfWeek_above_range_field",
         expression={"$dateFromParts": {"isoWeekYear": 2020, "isoDayOfWeek": "$v"}},
-        doc={"v": 32768},
+        doc={"v": INT16_OVERFLOW},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg="Should reject an isoDayOfWeek above the 16-bit range (field form) with error 31034",
     ),
     ExpressionTestCase(
         "iso_hour_above_range_literal",
-        expression={"$dateFromParts": {"isoWeekYear": 2020, "hour": 32768}},
+        expression={"$dateFromParts": {"isoWeekYear": 2020, "hour": INT16_OVERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg=(
             "Should reject an hour one above the 16-bit range with an ISO date (literal form) "
@@ -619,7 +621,7 @@ DATEFROMPARTS_FIELD_RANGE_ERRORS_TESTS: list[ExpressionTestCase] = [
     ),
     ExpressionTestCase(
         "iso_minute_above_range_literal",
-        expression={"$dateFromParts": {"isoWeekYear": 2020, "minute": 32768}},
+        expression={"$dateFromParts": {"isoWeekYear": 2020, "minute": INT16_OVERFLOW}},
         error_code=DATEFROMPARTS_FIELD_OUT_OF_RANGE_ERROR,
         msg=(
             "Should reject a minute one above the 16-bit range with an ISO date (literal form) "
@@ -903,6 +905,12 @@ DATEFROMPARTS_FIELD_SYSTEM_MIXING_ERRORS_TESTS: list[ExpressionTestCase] = [
         msg="Should reject a literal null year next to an isoWeekYear with error 40489",
     ),
     ExpressionTestCase(
+        "isoWeekYear_with_null_month_literal",
+        expression={"$dateFromParts": {"isoWeekYear": 2019, "month": None}},
+        error_code=DATEFROMPARTS_MIXING_ISO_WITH_CALENDAR_ERROR,
+        msg="Should reject an isoWeekYear next to a literal null month with error 40525",
+    ),
+    ExpressionTestCase(
         "isoWeekYear_with_null_month_field",
         expression={"$dateFromParts": {"isoWeekYear": "$i", "month": "$m"}},
         doc={"i": 2019, "m": None},
@@ -932,8 +940,6 @@ DATEFROMPARTS_ERRORS_TESTS = (
     DATEFROMPARTS_INVALID_NUMERIC_YEAR_ERRORS_TESTS
     + DATEFROMPARTS_YEAR_RANGE_ERRORS_TESTS
     + DATEFROMPARTS_NON_INTEGRAL_OPTIONAL_FIELD_ERRORS_TESTS
-    + DATEFROMPARTS_OPTIONAL_FIELD_TYPE_REJECTION_ERRORS_TESTS
-    + DATEFROMPARTS_ARRAY_VALUED_PATH_ERRORS_TESTS
     + DATEFROMPARTS_OUT_OF_RANGE_INTEGER_CONVERSION_ERRORS_TESTS
     + DATEFROMPARTS_FIELD_RANGE_ERRORS_TESTS
     + DATEFROMPARTS_ISO_WEEK_YEAR_RANGE_ERRORS_TESTS
@@ -944,7 +950,7 @@ DATEFROMPARTS_ERRORS_TESTS = (
 
 
 @pytest.mark.parametrize("test", pytest_params(DATEFROMPARTS_ERRORS_TESTS))
-def test_dateFromParts_errors(collection, test):
+def test_dateFromParts_part_errors(collection, test):
     """Test $dateFromParts errors for literal and field-path arguments."""
     result = execute_expression_with_insert(collection, test.expression, test.doc)
     assert_expression_result(

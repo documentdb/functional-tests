@@ -302,8 +302,6 @@ For each invalid_type in [string, object, array, ...]:
     Test operation with invalid_type fails with error code X
 ```
 
-**Literal and field forms**: every error that an input value can trigger must be tested once with the value as a literal and once with the value read from a document field. A literal is evaluated while the pipeline is parsed and optimized, and a field value at run time, so the two take different code paths and an engine can raise the error on one path and not the other.
-
 ---
 
 ### 7. Decimal128 Precision Coverage
