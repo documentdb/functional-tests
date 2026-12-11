@@ -264,6 +264,29 @@ LIMIT_TESTS: list[ExpressionTestCase] = [
         msg="$filter iNT32_MAX limit should return all matches",
     ),
     ExpressionTestCase(
+        "limit_long_int32_max",
+        expression={"$filter": {"input": "$arr", "cond": True, "limit": Int64(INT32_MAX)}},
+        doc={"arr": [1, 2, 3]},
+        expected=[1, 2, 3],
+        msg="$filter should accept a long limit equal to the 32-bit maximum",
+    ),
+    ExpressionTestCase(
+        "limit_double_int32_max",
+        expression={"$filter": {"input": "$arr", "cond": True, "limit": float(INT32_MAX)}},
+        doc={"arr": [1, 2, 3]},
+        expected=[1, 2, 3],
+        msg="$filter should accept a whole double limit equal to the 32-bit maximum",
+    ),
+    ExpressionTestCase(
+        "limit_decimal128_int32_max",
+        expression={
+            "$filter": {"input": "$arr", "cond": True, "limit": Decimal128(str(INT32_MAX))}
+        },
+        doc={"arr": [1, 2, 3]},
+        expected=[1, 2, 3],
+        msg="$filter should accept a Decimal128 limit equal to the 32-bit maximum",
+    ),
+    ExpressionTestCase(
         "limit_null",
         expression={"$filter": {"input": "$arr", "cond": True, "limit": None}},
         doc={"arr": [1, 2, 3]},
