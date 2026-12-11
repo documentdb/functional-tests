@@ -4,6 +4,12 @@ from enum import Enum
 from bson import Binary, Code, Decimal128, Int64, MaxKey, MinKey, ObjectId, Regex, Timestamp
 from bson.datetime_ms import DatetimeMS
 
+# Int16 boundary values
+INT16_UNDERFLOW = -32769
+INT16_MIN = -32768
+INT16_MAX = 32767
+INT16_OVERFLOW = 32768
+
 # Int32 boundary values
 INT32_UNDERFLOW = -2147483649
 INT32_MIN = -2147483648

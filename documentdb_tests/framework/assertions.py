@@ -341,17 +341,33 @@ def _assert_exception_type(
         raise AssertionError(error_text)
 
 
+def _map_nan(val: Any, double_mark: str, decimal128_mark: str) -> Any:
+    """Recursively replace each NaN with the mark of its BSON type."""
+    if isinstance(val, float) and math.isnan(val):
+        return double_mark
+    if isinstance(val, Decimal128) and val.to_decimal().is_nan():
+        return decimal128_mark
+    if isinstance(val, dict):
+        return {k: _map_nan(v, double_mark, decimal128_mark) for k, v in val.items()}
+    if isinstance(val, list):
+        return [_map_nan(v, double_mark, decimal128_mark) for v in val]
+    return val
+
+
 def _replace_nan(val: Any) -> Any:
     """Recursively replace NaN (float or Decimal128) with __NAN__ so that == works."""
-    if isinstance(val, float) and math.isnan(val):
-        return "__NaN__"
-    if isinstance(val, Decimal128) and val.to_decimal().is_nan():
-        return "__NaN__"
-    if isinstance(val, dict):
-        return {k: _replace_nan(v) for k, v in val.items()}
-    if isinstance(val, list):
-        return [_replace_nan(v) for v in val]
-    return val
+    return _map_nan(val, "__NaN__", "__NaN__")
+
+
+def mark_nan_types(val: Any) -> Any:
+    """Recursively replace each NaN with a mark that names its BSON type.
+
+    Unlike ``nan=True``, a double NaN and a decimal128 NaN get different marks, so a
+    result of the wrong NaN type fails. Pass it to the expected value and, as the
+    ``transform``, to the result: ``assertResult(result, expected=mark_nan_types(e),
+    transform=mark_nan_types)``.
+    """
+    return _map_nan(val, "NaN (double)", "NaN (decimal128)")
 
 
 def _walk_path(doc: dict, path: str) -> Any:

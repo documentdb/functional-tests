@@ -248,6 +248,33 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
 - `$add`: 1st is date → test 2nd with all numeric types (int/long/double/decimal128). No need to test 2nd with invalid types again (already covered by per-input testing).
 - `$unwind`: `path` and `includeArrayIndex` can conflict (same path) → test permutations. `preserveNullAndEmptyArrays` has no significant interaction with the other two → no correlation tests needed.
 
+**Rule 4**: An input that must be an integer must be tested with every numeric type that can carry an integral value, and with values that cannot be represented as an integer.
+
+**Integral Input Cases**:
+- **Integral non-int types**: a whole-number double (`2.0`), a long (`Int64(2)`) and an integral Decimal128 (`Decimal128("2")`), which are accepted
+- **Fractional values**: a fractional double (`2.5`) and a fractional Decimal128 (`Decimal128("2.5")`), which are rejected
+- **Beyond the 64-bit integer range**: doubles at `2^63` and beyond either end of the range (for example `9.3e18`, `-9.3e18`), Decimal128 values beyond it (for example `Decimal128("1E30")`), and ±Infinity
+
+**Examples**: `$dateFromParts` `day`, `hour`, `minute`, `second`, `millisecond`; `n` of `$firstN`.
+
+**Rule 5**: An input with a documented range must be tested at and just past each bound.
+
+**Range Cases**:
+- **Each bound exactly** (accepted) and **one past each bound** (rejected)
+- **Out of range as each numeric type**: int, long, double and Decimal128, because each type can take a different conversion path before the range check
+- **Ranges that cross 32-bit limits**: for an int32 limit, a long just above `INT32_MAX` and a double above it
+
+**Examples**: `$dateFromParts` `month`/`day`/`hour`/`minute` in [-32768, 32767] and `isoWeekYear` in [1, 9999]; `$filter` `limit` within int32.
+
+**Rule 6**: An input that is a count (`n`, `limit`, a size) must be tested with the values a count can't take and with counts larger than the input. Rule 6 adds to Rule 4 for a count that must be an integer; cases both rules name are tested once.
+
+**Count Cases**:
+- non-numeric (string, bool), null, zero, negative zero, negative, fractional, NaN, ±Infinity, Decimal128 NaN
+- an integral Decimal128 and a long
+- a count larger than the input, which returns the whole input
+
+**Examples**: `n` of `$firstN`, `$lastN`, `$maxN`, `$minN`.
+
 ---
 
 ### 5. Date Arithmetic Coverage
@@ -398,7 +425,7 @@ For each invalid_type in [string, object, array, ...]:
 - **Project disambiguation**: `{"$literal": 1}` sets a field to value 1, not an inclusion flag — same for 0, true, false. Objects with dollar-prefixed keys, dot-containing keys, or operator-named keys are returned unchanged.
 - **Scoping** (`$let`): Variables in vars cannot reference each other. Nested `$let` can shadow outer variables without leaking. System variables (`$$ROOT`, `$$CURRENT`, `$$REMOVE`, `$$NOW`) are accessible but cannot be redefined in vars.
 - **Variable naming** (`$let`): Names must start with a lowercase letter or non-ASCII character. Uppercase, digits, special characters, and system variable names are rejected as starting characters. Dots and hyphens are rejected anywhere; underscores and digits are allowed after the first character.
-- **Path lookup** (`$let`): `"$$x.a.b"` traverses the variable's value. Non-existent paths omit the field. Paths on array-of-objects return an array of matched values. Null propagates; missing field paths omit the field.
+- **Path lookup** (`$let`): `"$$x.a.b"` traverses the variable's value. Non-existent paths omit the field. Paths on array-of-objects return an array of matched values. Null propagates; missing field paths omit the field. A path below a variable that holds a scalar, `MinKey` or `MaxKey` (for example `"$$x.a"` where x is `MinKey`), or that is bound to a missing value or `$$REMOVE`, omits the field.
 - **Argument validation**: `$literal` takes exactly one argument. `$let` requires both vars (object) and in — missing either, non-object vars, or unknown fields produce distinct errors.
 - **Operator interaction**: Variable operators should be tested in combination with conditional (`$cond`), iteration (`$map`, `$reduce`, `$filter`), and access control (`$redact`) operators to verify scope isolation.
 
