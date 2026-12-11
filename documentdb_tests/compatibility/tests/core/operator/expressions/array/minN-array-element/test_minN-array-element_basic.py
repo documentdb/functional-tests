@@ -2,7 +2,7 @@
 $minN results.
 
 Tests $minN results, grouped by property: N Integral Types, N Count Bounds, Expression
-Types, Empty and Null Elements, Ordering, Numeric Ordering and BSON Type Ordering.
+Types, Empty and Null Elements, Ordering, Numeric Ordering, Ties and BSON Type Ordering.
 """
 
 import pytest
@@ -18,8 +18,10 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DATE_Y2K,
+    DECIMAL128_NAN,
     DOUBLE_MAX_FITTING_INT64,
     FLOAT_INFINITY,
+    FLOAT_NAN,
     FLOAT_NEGATIVE_INFINITY,
     INT32_OVERFLOW,
     OID_EPOCH,
@@ -150,6 +152,26 @@ MINN_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
             "arrays"
         ),
     ),
+    ExpressionTestCase(
+        "input_array_index_path_nested_field_over_array",
+        expression={"$minN": {"n": 2, "input": "$a.0.b"}},
+        doc={"a": [{"b": [8, 6, 7]}]},
+        expected=[],
+        msg=(
+            "Should return an empty array for an input path with a numeric component followed by "
+            "a field name over an array of objects"
+        ),
+    ),
+    ExpressionTestCase(
+        "input_array_index_path_nested_field_over_object",
+        expression={"$minN": {"n": 2, "input": "$a.0.b"}},
+        doc={"a": {"0": {"b": [8, 6, 7]}}},
+        expected=[6, 7],
+        msg=(
+            "Should return the array [6, 7] for an input path whose numeric component names a "
+            "field of an object"
+        ),
+    ),
 ]
 
 # Property [Empty and Null Elements]: an empty input array and null elements in the input.
@@ -231,6 +253,44 @@ MINN_NUMERIC_ORDERING_BASIC_TESTS: list[ExpressionTestCase] = [
             "Decimal128 and ints"
         ),
     ),
+    ExpressionTestCase(
+        "double_nan_element",
+        expression={
+            "$minN": {
+                "n": 6,
+                "input": [FLOAT_NAN, FLOAT_NEGATIVE_INFINITY, None, 0, 5, -5],
+            }
+        },
+        expected=[pytest.approx(FLOAT_NAN, nan_ok=True), FLOAT_NEGATIVE_INFINITY, -5, 0, 5],
+        msg=(
+            "Should return an array of 5 elements with the NaN first, before -Infinity, and the "
+            "null dropped, for an input holding a double NaN"
+        ),
+    ),
+    ExpressionTestCase(
+        "decimal128_nan_element",
+        expression={
+            "$minN": {
+                "n": 6,
+                "input": [DECIMAL128_NAN, FLOAT_NEGATIVE_INFINITY, None, 0, 5, -5],
+            }
+        },
+        expected=[DECIMAL128_NAN, FLOAT_NEGATIVE_INFINITY, -5, 0, 5],
+        msg=(
+            "Should return an array of 5 elements with the NaN first, before -Infinity, and the "
+            "null dropped, for an input holding a Decimal128 NaN"
+        ),
+    ),
+]
+
+# Property [Ties]: when equal values of different numeric types tie at the cut, n of them are kept.
+MINN_TIES_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "ties_numeric_types",
+        expression={"$minN": {"n": 2, "input": [Int64(1), 1.0, 1, Decimal128("1")]}},
+        expected=[Int64(1), 1.0],
+        msg="Should return the array [1, 1.0] for equal values of four numeric types",
+    ),
 ]
 
 # Property [BSON Type Ordering]: elements of different BSON types in one input.
@@ -285,6 +345,7 @@ MINN_BASIC_TESTS = (
     + MINN_EMPTY_AND_NULL_ELEMENTS_BASIC_TESTS
     + MINN_ORDERING_BASIC_TESTS
     + MINN_NUMERIC_ORDERING_BASIC_TESTS
+    + MINN_TIES_BASIC_TESTS
     + MINN_BSON_TYPE_ORDERING_BASIC_TESTS
 )
 

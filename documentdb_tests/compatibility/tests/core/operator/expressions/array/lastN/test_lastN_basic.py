@@ -151,6 +151,26 @@ LASTN_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
             "arrays"
         ),
     ),
+    ExpressionTestCase(
+        "input_array_index_path_nested_field_over_array",
+        expression={"$lastN": {"n": 2, "input": "$a.0.b"}},
+        doc={"a": [{"b": [8, 6, 7]}]},
+        expected=[],
+        msg=(
+            "Should return an empty array for an input path with a numeric component followed by "
+            "a field name over an array of objects"
+        ),
+    ),
+    ExpressionTestCase(
+        "input_array_index_path_nested_field_over_object",
+        expression={"$lastN": {"n": 2, "input": "$a.0.b"}},
+        doc={"a": {"0": {"b": [8, 6, 7]}}},
+        expected=[6, 7],
+        msg=(
+            "Should return the array [6, 7] for an input path whose numeric component names a "
+            "field of an object"
+        ),
+    ),
 ]
 
 # Property [Empty and Null Elements]: an empty input array and null elements in the input.
