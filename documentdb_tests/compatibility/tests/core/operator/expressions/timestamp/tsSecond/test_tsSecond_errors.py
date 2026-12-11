@@ -6,7 +6,7 @@ Tests that $tsSecond rejects a wrong argument count (16020) and a non-timestamp 
 """
 
 import pytest
-from bson import Int64, MaxKey, MinKey
+from bson import Int64, MaxKey, MinKey, Timestamp
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
@@ -92,6 +92,13 @@ TSSECOND_TYPE_ERRORS_ERRORS_TESTS: list[ExpressionTestCase] = [
         expression={"$tsSecond": MaxKey()},
         error_code=TS_SECOND_NOT_TIMESTAMP_ERROR,
         msg="Should reject a MaxKey literal with error 5687301",
+    ),
+    ExpressionTestCase(
+        "numeric_index_path_through_array",
+        expression={"$tsSecond": "$a.0.b"},
+        doc={"a": [{"b": Timestamp(100, 7)}]},
+        error_code=TS_SECOND_NOT_TIMESTAMP_ERROR,
+        msg="Should reject a path with a numeric component through an array with error 5687301",
     ),
 ]
 

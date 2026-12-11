@@ -22,6 +22,7 @@ from documentdb_tests.framework.test_constants import (
     TS_EPOCH,
     TS_MAX_SIGNED32,
     TS_MAX_UNSIGNED32,
+    UINT32_MAX,
 )
 
 # Property [Timestamp Fields]: the result is one 32-bit half of the timestamp, returned as a long
@@ -58,8 +59,8 @@ TSINCREMENT_TIMESTAMP_FIELDS_BASIC_TESTS: list[ExpressionTestCase] = [
     ),
     ExpressionTestCase(
         "uint32_max_both_literal",
-        expression={"$tsIncrement": Timestamp(4294967295, 4294967295)},
-        expected=Int64(4294967295),
+        expression={"$tsIncrement": Timestamp(UINT32_MAX, UINT32_MAX)},
+        expected=Int64(UINT32_MAX),
         msg=(
             "Should return the long 4294967295 for a timestamp literal with both halves at the "
             "unsigned 32-bit maximum"
@@ -67,8 +68,8 @@ TSINCREMENT_TIMESTAMP_FIELDS_BASIC_TESTS: list[ExpressionTestCase] = [
     ),
     ExpressionTestCase(
         "uint32_max_increment_zero_seconds",
-        expression={"$tsIncrement": Timestamp(0, 4294967295)},
-        expected=Int64(4294967295),
+        expression={"$tsIncrement": Timestamp(0, UINT32_MAX)},
+        expected=Int64(UINT32_MAX),
         msg=(
             "Should return the long 4294967295 for a timestamp literal with zero seconds and the "
             "largest increment"
@@ -91,7 +92,7 @@ TSINCREMENT_TIMESTAMP_FIELDS_BASIC_TESTS: list[ExpressionTestCase] = [
     ),
     ExpressionTestCase(
         "uint32_max_seconds_zero_increment",
-        expression={"$tsIncrement": Timestamp(4294967295, 0)},
+        expression={"$tsIncrement": Timestamp(UINT32_MAX, 0)},
         expected=Int64(0),
         msg=(
             "Should return the long 0 for a timestamp literal with the largest unsigned 32-bit "
@@ -138,11 +139,11 @@ TSINCREMENT_NULL_AND_MISSING_BASIC_TESTS: list[ExpressionTestCase] = [
 # Property [Expression Types]: operator, array and field-path expressions as input.
 TSINCREMENT_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
-        "single_element_array_expression",
+        "single_argument_list",
         expression={"$tsIncrement": ["$v"]},
         doc={"v": TS_MAX_SIGNED32},
         expected=Int64(1),
-        msg="Should return the long 1 for a one-element array expression holding a timestamp field",
+        msg="Should return the long 1 for a one-argument list holding a timestamp field",
     ),
     ExpressionTestCase(
         "if_null_input",
@@ -150,6 +151,13 @@ TSINCREMENT_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
         doc={"v": TS_MAX_SIGNED32},
         expected=Int64(1),
         msg="Should return the long 1 for a timestamp returned by an operator",
+    ),
+    ExpressionTestCase(
+        "numeric_key_path",
+        expression={"$tsIncrement": "$a.0.b"},
+        doc={"a": {"0": {"b": Timestamp(100, 7)}}},
+        expected=Int64(7),
+        msg="Should return the long 7 for a timestamp reached through a path with a numeric key",
     ),
 ]
 

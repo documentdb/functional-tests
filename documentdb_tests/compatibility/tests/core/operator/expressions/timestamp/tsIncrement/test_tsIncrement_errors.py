@@ -6,7 +6,7 @@ Tests that $tsIncrement rejects a wrong argument count (16020) and a non-timesta
 """
 
 import pytest
-from bson import Int64, MaxKey, MinKey
+from bson import Int64, MaxKey, MinKey, Timestamp
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
@@ -92,6 +92,13 @@ TSINCREMENT_TYPE_ERRORS_ERRORS_TESTS: list[ExpressionTestCase] = [
         expression={"$tsIncrement": MaxKey()},
         error_code=TS_INCREMENT_NOT_TIMESTAMP_ERROR,
         msg="Should reject a MaxKey literal with error 5687302",
+    ),
+    ExpressionTestCase(
+        "numeric_index_path_through_array",
+        expression={"$tsIncrement": "$a.0.b"},
+        doc={"a": [{"b": Timestamp(100, 7)}]},
+        error_code=TS_INCREMENT_NOT_TIMESTAMP_ERROR,
+        msg="Should reject a path with a numeric component through an array with error 5687302",
     ),
 ]
 

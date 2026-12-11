@@ -40,6 +40,7 @@ from documentdb_tests.framework.test_constants import (
     FLOAT_NEGATIVE_INFINITY,
     INT32_MAX,
     INT32_MIN,
+    INT32_OVERFLOW,
     INT64_MAX,
     INT64_MIN,
 )
@@ -411,6 +412,59 @@ INVALID_LIMIT_NUMERIC_TESTS: list[ExpressionTestCase] = [
         doc={"arr": [1, 2, 3]},
         error_code=FILTER_LIMIT_NOT_POSITIVE_ERROR,
         msg="$filter decimal128 -0 limit should error",
+    ),
+    ExpressionTestCase(
+        "long_limit_above_int32_literal",
+        expression={"$filter": {"input": "$arr", "cond": True, "limit": Int64(INT32_OVERFLOW)}},
+        doc={"arr": [1, 2, 3]},
+        error_code=FILTER_LIMIT_NOT_INTEGRAL_ERROR,
+        msg="Should reject a long limit one above the 32-bit maximum with error 327391",
+    ),
+    ExpressionTestCase(
+        "long_limit_above_int32_field",
+        expression={"$filter": {"input": "$arr", "cond": True, "limit": "$l"}},
+        doc={"arr": [1, 2, 3], "l": Int64(INT32_OVERFLOW)},
+        error_code=FILTER_LIMIT_NOT_INTEGRAL_ERROR,
+        msg=(
+            "Should reject a long limit one above the 32-bit maximum from a field with error "
+            "327391"
+        ),
+    ),
+    ExpressionTestCase(
+        "double_limit_above_int32_literal",
+        expression={"$filter": {"input": "$arr", "cond": True, "limit": float(INT32_OVERFLOW)}},
+        doc={"arr": [1, 2, 3]},
+        error_code=FILTER_LIMIT_NOT_INTEGRAL_ERROR,
+        msg="Should reject a whole double limit one above the 32-bit maximum with error 327391",
+    ),
+    ExpressionTestCase(
+        "double_limit_above_int32_field",
+        expression={"$filter": {"input": "$arr", "cond": True, "limit": "$l"}},
+        doc={"arr": [1, 2, 3], "l": float(INT32_OVERFLOW)},
+        error_code=FILTER_LIMIT_NOT_INTEGRAL_ERROR,
+        msg=(
+            "Should reject a whole double limit one above the 32-bit maximum from a field with "
+            "error 327391"
+        ),
+    ),
+    ExpressionTestCase(
+        "decimal128_limit_above_int32_literal",
+        expression={
+            "$filter": {"input": "$arr", "cond": True, "limit": Decimal128(str(INT32_OVERFLOW))}
+        },
+        doc={"arr": [1, 2, 3]},
+        error_code=FILTER_LIMIT_NOT_INTEGRAL_ERROR,
+        msg="Should reject a Decimal128 limit one above the 32-bit maximum with error 327391",
+    ),
+    ExpressionTestCase(
+        "decimal128_limit_above_int32_field",
+        expression={"$filter": {"input": "$arr", "cond": True, "limit": "$l"}},
+        doc={"arr": [1, 2, 3], "l": Decimal128(str(INT32_OVERFLOW))},
+        error_code=FILTER_LIMIT_NOT_INTEGRAL_ERROR,
+        msg=(
+            "Should reject a Decimal128 limit one above the 32-bit maximum from a field with "
+            "error 327391"
+        ),
     ),
 ]
 

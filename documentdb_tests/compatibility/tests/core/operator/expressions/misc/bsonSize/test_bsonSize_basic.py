@@ -225,11 +225,11 @@ BSONSIZE_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return 19 for a document built by an operator",
     ),
     ExpressionTestCase(
-        "single_element_array_expression",
+        "single_argument_list",
         expression={"$bsonSize": ["$v"]},
         doc={"v": {"a": 1}},
         expected=12,
-        msg="Should return 12 for a one-element array expression holding a document field",
+        msg="Should return 12 for a one-argument list holding a document field",
     ),
     ExpressionTestCase(
         "root_variable",
@@ -286,4 +286,19 @@ def test_bsonSize_basic(collection, test):
     result = execute_expression_with_insert(collection, test.expression, test.doc)
     assert_expression_result(
         result, expected=test.expected, error_code=test.error_code, msg=test.msg
+    )
+
+
+def test_bsonSize_near_document_size_limit(collection):
+    """Test $bsonSize for a document close to the 16 MB document size limit."""
+    string_length = 16_000_000
+    # 4-byte size prefix + type byte + "s\0" + 4-byte string length + string + NUL + document NUL.
+    expected = string_length + 13
+    result = execute_expression_with_insert(
+        collection, {"$bsonSize": "$v"}, {"v": {"s": "x" * string_length}}
+    )
+    assert_expression_result(
+        result,
+        expected=expected,
+        msg="Should return the encoded size of a document holding a 16,000,000-character string",
     )

@@ -64,16 +64,23 @@ BINARYSIZE_TYPE_ERRORS_ERRORS_TESTS: list[ExpressionTestCase] = [
         msg="Should reject a path through an array of documents with error 51276",
     ),
     ExpressionTestCase(
-        "single_element_array_invalid_literal",
+        "single_argument_list_invalid_literal",
         expression={"$binarySize": [1]},
         error_code=BINARY_SIZE_INVALID_TYPE_ERROR,
-        msg="Should reject a one-element array expression holding an int literal with error 51276",
+        msg="Should reject a one-argument list holding an int literal with error 51276",
     ),
     ExpressionTestCase(
         "document_literal",
         expression={"$binarySize": {"$literal": {"a": 1}}},
         error_code=BINARY_SIZE_INVALID_TYPE_ERROR,
         msg="Should reject a document as a literal with error 51276",
+    ),
+    ExpressionTestCase(
+        "numeric_index_path_through_array",
+        expression={"$binarySize": "$a.0.b"},
+        doc={"a": [{"b": "abc"}]},
+        error_code=BINARY_SIZE_INVALID_TYPE_ERROR,
+        msg="Should reject a path with a numeric component through an array with error 51276",
     ),
 ]
 

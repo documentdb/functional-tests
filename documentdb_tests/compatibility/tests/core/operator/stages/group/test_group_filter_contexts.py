@@ -1,7 +1,7 @@
 """Aggregation $group stage tests - $filter in the _id and in an accumulator.
 
-Each case runs on a collection without an index and with an index on the field
-the $filter condition reads; the groups must be the same in both.
+Each $filter case runs on a collection without an index and with an index on the
+field the $filter condition reads; the results are the same in both.
 """
 
 import pytest
@@ -36,8 +36,8 @@ FILTER_IN_ACCUMULATOR = {
 ACCUMULATOR_EXPECTED = [{"_id": 0, "s": 2}, {"_id": 1, "s": 4}, {"_id": 2, "s": 6}]
 
 # Property [Filter In Group Contexts]: $filter in the _id or in an accumulator
-# keeps only the input elements whose condition is true, with or without an
-# index on the field the condition reads.
+# keeps only the input elements whose condition is true, and the results do not
+# depend on whether the field the condition reads is indexed.
 GROUP_FILTER_TESTS: list[StageTestCase] = [
     StageTestCase(
         id="filter_in_id",
@@ -52,7 +52,7 @@ GROUP_FILTER_TESTS: list[StageTestCase] = [
         indexes=INDEX_A,
         pipeline=[MATCH_ALL_A, FILTER_IN_ID],
         expected=ID_EXPECTED,
-        msg="Should give the same $filter groups when the condition field is indexed",
+        msg="Should return the same groups with and without an index on the condition field",
     ),
     StageTestCase(
         id="filter_in_accumulator",
@@ -67,7 +67,7 @@ GROUP_FILTER_TESTS: list[StageTestCase] = [
         indexes=INDEX_A,
         pipeline=[MATCH_ALL_A, FILTER_IN_ACCUMULATOR],
         expected=ACCUMULATOR_EXPECTED,
-        msg="Should give the same $filter sums when the condition field is indexed",
+        msg="Should return the same sums with and without an index on the condition field",
     ),
 ]
 

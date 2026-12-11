@@ -29,7 +29,7 @@ ROOT_MATCH_AFTER_STAGE_TESTS: list[StageTestCase] = [
             {"$match": {"$expr": {"$eq": ["$$ROOT", {"_id": 1, "a": 1, "b": 10}]}}},
         ],
         expected=[{"_id": 1, "a": 1, "b": 10}],
-        msg="Should match the whole document including the field $addFields appended",
+        msg="Should see $$ROOT as the previous stage produced it, including the added field",
     ),
     StageTestCase(
         id="whole_document_after_project",
@@ -39,7 +39,7 @@ ROOT_MATCH_AFTER_STAGE_TESTS: list[StageTestCase] = [
             {"$match": {"$expr": {"$ne": ["$$ROOT", {"_id": 1, "a": 1}]}}},
         ],
         expected=[{"_id": 2, "a": 2}],
-        msg="Should compare the whole document as $project left it, without the dropped field",
+        msg="Should see $$ROOT as the previous stage produced it, without the projected-out field",
     ),
     StageTestCase(
         id="overwritten_field_visible",
@@ -49,7 +49,7 @@ ROOT_MATCH_AFTER_STAGE_TESTS: list[StageTestCase] = [
             {"$match": {"$expr": {"$eq": ["$$ROOT.a", 200]}}},
         ],
         expected=[{"_id": 2, "a": 200}],
-        msg="Should match on the value $set wrote, not the stored value",
+        msg="Should see $$ROOT.a as the previous stage set it, not the stored value",
     ),
 ]
 

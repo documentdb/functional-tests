@@ -24,8 +24,8 @@ DOCS: list[dict[str, Any]] = [
 ]
 SORT_BY_ID = {"$sort": {"_id": 1}}
 
-# Property [Single-Field Document _id Null]: when the _id document has one
-# field, a missing value for it becomes null and groups with an explicit null.
+# Property [Document _id Null]: a missing value for the only field of the _id
+# document becomes null and groups with an explicit null.
 GROUP_SINGLE_FIELD_DOCUMENT_TESTS: list[StageTestCase] = [
     StageTestCase(
         id="missing_field_becomes_null",

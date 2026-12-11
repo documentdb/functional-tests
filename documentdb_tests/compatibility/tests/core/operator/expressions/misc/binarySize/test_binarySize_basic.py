@@ -174,11 +174,11 @@ BINARYSIZE_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return 3 for a string built by an operator",
     ),
     ExpressionTestCase(
-        "single_element_array_expression",
+        "single_argument_list",
         expression={"$binarySize": ["$v"]},
         doc={"v": "abc"},
         expected=3,
-        msg="Should return 3 for a one-element array expression holding a string field",
+        msg="Should return 3 for a one-argument list holding a string field",
     ),
     ExpressionTestCase(
         "nested_field_path",
@@ -192,6 +192,13 @@ BINARYSIZE_EXPRESSION_TYPES_BASIC_TESTS: list[ExpressionTestCase] = [
         expression={"$binarySize": {"$toString": 123}},
         expected=3,
         msg="Should return 3 for a string built by converting a number",
+    ),
+    ExpressionTestCase(
+        "numeric_key_path",
+        expression={"$binarySize": "$a.0.b"},
+        doc={"a": {"0": {"b": "abc"}}},
+        expected=3,
+        msg="Should return 3 for a string reached through a path with a numeric key",
     ),
 ]
 

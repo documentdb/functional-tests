@@ -25,7 +25,7 @@ CURRENT_MATCH_AFTER_PROJECT_TESTS: list[StageTestCase] = [
             {"$match": {"$expr": {"$eq": ["$$CURRENT.c", 12]}}},
         ],
         expected=[{"_id": 2, "a": 2, "c": 12}],
-        msg="Should match on a field that $project computed before the $match",
+        msg="Should see $$CURRENT as the previous stage produced it, including the computed field",
     ),
 ]
 

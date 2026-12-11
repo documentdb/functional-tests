@@ -57,10 +57,10 @@ BSONSIZE_TYPE_ERRORS_ERRORS_TESTS: list[ExpressionTestCase] = [
         msg="Should reject a path through an array of documents with error 31393",
     ),
     ExpressionTestCase(
-        "single_element_array_invalid_literal",
+        "single_argument_list_invalid_literal",
         expression={"$bsonSize": [1]},
         error_code=BSON_SIZE_NOT_DOCUMENT_ERROR,
-        msg="Should reject a one-element array expression holding an int literal with error 31393",
+        msg="Should reject a one-argument list holding an int literal with error 31393",
     ),
     ExpressionTestCase(
         "numeric_component_path",
