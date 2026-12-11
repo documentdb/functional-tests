@@ -363,6 +363,26 @@ DATEFROMPARTS_TZ_OFFSET_TESTS: list[ExpressionTestCase] = [
         expected=datetime(2020, 1, 1, 17, 0, 0, tzinfo=timezone.utc),
         msg="$dateFromParts should accept the EST three-letter Olson identifier",
     ),
+    ExpressionTestCase(
+        "tz_negative_hour_only_offset",
+        expression={"$dateFromParts": {"year": 2020, "hour": 8, "timezone": "-07"}},
+        expected=datetime(2020, 1, 1, 15, 0, 0, tzinfo=timezone.utc),
+        msg="$dateFromParts should add seven hours for a negative hour-only offset",
+    ),
+    ExpressionTestCase(
+        "iso_fields_with_offset",
+        expression={
+            "$dateFromParts": {
+                "isoWeekYear": 2021,
+                "isoWeek": 10,
+                "isoDayOfWeek": 2,
+                "hour": 6,
+                "timezone": "+05:00",
+            }
+        },
+        expected=datetime(2021, 3, 9, 1, 0, 0, tzinfo=timezone.utc),
+        msg="$dateFromParts should shift a date built from ISO fields by an offset timezone",
+    ),
 ]
 
 # Property [DST Application]: an Olson timezone applies the correct offset for the date's season.
@@ -411,6 +431,21 @@ DATEFROMPARTS_TZ_DST_TESTS: list[ExpressionTestCase] = [
         },
         expected=datetime(2020, 7, 1, 11, 0, 0, tzinfo=timezone.utc),
         msg="$dateFromParts should apply the BST offset in summer for Europe/London",
+    ),
+    ExpressionTestCase(
+        "tz_dst_gap_local_time",
+        expression={
+            "$dateFromParts": {
+                "year": 2021,
+                "month": 3,
+                "day": 14,
+                "hour": 2,
+                "minute": 15,
+                "timezone": "America/Chicago",
+            }
+        },
+        expected=datetime(2021, 3, 14, 8, 15, 0, tzinfo=timezone.utc),
+        msg="$dateFromParts should map a local time inside the spring-forward gap to 08:15 UTC",
     ),
 ]
 
