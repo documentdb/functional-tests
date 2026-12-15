@@ -5,6 +5,8 @@ The four operators take the same {n, input} argument and reject the same invalid
 same error codes, so their error cases are built here from the operator name.
 """
 
+from __future__ import annotations
+
 from typing import Any
 
 from bson import Decimal128
