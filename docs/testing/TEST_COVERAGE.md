@@ -275,6 +275,19 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
 
 **Examples**: `n` of `$firstN`, `$lastN`, `$maxN`, `$minN`.
 
+**Rule 7**: An operator that takes a specification object must be tested with each way the specification can be malformed, one case per way.
+
+**Specification Cases**:
+- **Not an object**: a scalar, a string and an array in place of the object
+- **Unknown field**: one extra field next to the valid fields
+- **Each required field missing**, one case per field
+
+**Examples**: `$firstN`, `$lastN`, `$maxN`, `$minN` (`n`, `input`); `$zip`; `$sortArray`.
+
+**Rule 8**: A string argument that names a variable or a field path must be tested with an embedded NUL (`\x00`) character, and the case must be rejected.
+
+**Examples**: the `as` of `$map` and `$filter`; a field path such as `"$a\x00b"`.
+
 ---
 
 ### 5. Date Arithmetic Coverage
@@ -412,6 +425,10 @@ For each invalid_type in [string, object, array, ...]:
 	 - `indexKey` should be tested with different index types while minimally testing the indexes themselves.
 	   - Basic, compound key, array, sparse, text, and hashed indexes
 	 - If no index is used, the field is absent.
+	 
+	 **argument validation**
+	 - A non-string argument (for example `1`) is rejected.
+	 - A string that names no metadata field is rejected.
 	 
 	 ---
 	
