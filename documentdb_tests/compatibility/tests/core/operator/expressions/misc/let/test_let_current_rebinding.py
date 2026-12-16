@@ -16,7 +16,7 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
 )
 from documentdb_tests.framework.parametrize import pytest_params
 
-DOC = {"factor": 2, "size": 40, "three": 3, "inner": {"size": 4}}
+DOC = {"factor": 2, "size": 40, "plain_num": 7, "inner": {"size": 4}}
 IN_EXPR = {"$multiply": ["$size", "$$ROOT.factor"]}
 
 # Property [Current Rebinding]: bare field paths follow the rebound CURRENT.
@@ -38,7 +38,7 @@ CURRENT_REBINDING_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "current_to_scalar",
         doc=DOC,
-        expression={"$let": {"vars": {"CURRENT": "$three"}, "in": IN_EXPR}},
+        expression={"$let": {"vars": {"CURRENT": "$plain_num"}, "in": IN_EXPR}},
         expected=None,
         msg="Bare field paths should be missing when CURRENT is bound to a number,"
         " so the product is null",

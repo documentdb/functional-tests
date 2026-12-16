@@ -18,14 +18,14 @@ from documentdb_tests.framework.parametrize import pytest_params
 VARIABLE_NAME_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "reference_leading_underscore",
-        expression="$$_underbar",
+        expression="$$_leading",
         error_code=FAILED_TO_PARSE_ERROR,
         msg="A reference to a variable name starting with an underscore should fail"
         " with error 9",
     ),
     ExpressionTestCase(
         "reference_with_space",
-        expression="$$with spaces",
+        expression="$$two words",
         error_code=FAILED_TO_PARSE_ERROR,
         msg="A reference to a variable name holding a space should fail with error 9",
     ),
