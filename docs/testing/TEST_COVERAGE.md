@@ -275,6 +275,14 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
 
 **Examples**: `n` of `$firstN`, `$lastN`, `$maxN`, `$minN`.
 
+**Rule 7**: A string argument that an operator parses as a timezone or a format string must be tested with a string that holds an embedded NUL character.
+
+**Embedded NUL Cases**:
+- the NUL inside the string (`"ab\u0000cd"`), and as its last character
+- the result is whatever the operator does with the string (accepted and kept, or rejected with an error code); assert that exact result, because the string's length and the length up to the first NUL can differ
+
+**Examples**: `format` and `timezone` of `$dateToString`; `timezone` of `$dateAdd`.
+
 ---
 
 ### 5. Date Arithmetic Coverage
@@ -290,6 +298,7 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
   - Date + non-numeric types (should fail)
 - **Overflow**: Date + LONG_MAX (should fail)
 - **Timezone awareness**: Use `CodecOptions(tz_aware=True, tzinfo=timezone.utc)` to verify timezone-aware datetime decoding, e.g. `datetime(2024, 1, 1, tzinfo=timezone.utc)`
+- **Timezone argument forms**: an operator with a `timezone` argument is tested with an Olson name, each accepted offset form (`+HH`, `+HHMM`, `+HH:MM`, and the `-` forms) and each rejected form (a missing sign, a missing digit, a colon in the wrong place, extra fields, a leading digit or colon, a space or tab), asserting the exact result or error code for each
 
 ---
 
