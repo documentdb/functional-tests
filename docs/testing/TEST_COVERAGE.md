@@ -450,6 +450,7 @@ For each invalid_type in [string, object, array, ...]:
 **Document Handling**:
 - Pass-through stages (`$limit`, `$skip`, `$sort`, `$match`) must preserve all BSON types unchanged, including deprecated types
 - Reshaping stages (`$project`, `$set`, `$unset`, `$addFields`) must be tested with all BSON types as values
+- Projection-mode inference: a projection whose only specification is an operator that does not itself include or exclude (`$slice`, `$meta`, `$elemMatch`) is tested with `_id` absent, `_id: 1` and `_id: 0`, because `_id` decides whether the rest of the document is kept
 - New-document stages (`$count`, `$group`, `$bucket`, `$sortByCount`) must verify output field names and types
 - `_id`-synthesizing stages (`$bucket`, `$bucketAuto`) must verify `_id` in `output`: `$bucket` rejects it; `$bucketAuto` lets an `_id` accumulator override the default `{min, max}` boundary
 
@@ -457,6 +458,7 @@ For each invalid_type in [string, object, array, ...]:
 - Multi-stage interaction tests belong in the parent `stages/` directory, not in individual stage folders. Per `FOLDER_STRUCTURE.md`, interactions between same-level features go in the parent folder (e.g., `stages/test_stages_combination_sort.py`, `stages/test_stages_position_match.py`).
 - Test interactions where ordering affects results or where adjacent stages compose non-obviously (e.g., optimization coalescence, count-modifying vs non-count-modifying intervening stages, additive vs min-taking consecutive stages)
 - Cover common multi-stage usage patterns for the stage under test
+- When an adjacent pair is merged by the optimizer (for example `$lookup` followed by `$unwind`), test each option of the absorbed stage on the merged pair, including the unmatched case with `preserveNullAndEmptyArrays` and the array-index output for it (`null`), and an output path that collides with an existing field
 
 **Out of Scope**:
 - Cross-cutting concerns (views, capped collections, timeseries) belong in their own directories
@@ -593,6 +595,8 @@ For each invalid_type in [string, object, array, ...]:
 **Rule**: Containers that accept a query expression (`$pull` condition, `arrayFilters`, positional `$`) test one case per query operator they accept (`$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$exists`, `$type`, `$regex`, `$mod`, `$all`, `$size`, `$or`, `$not`, `$and`, plus implicit-and).
 
 Same shape as §11, applied to a different axis: §11 covers expression operators in pipeline stages; §21 covers query operators in update/find features that take a query expression. Container-specific contracts (rejections, no-ops, shape constraints) live in the container's own test files alongside its other behavior.
+
+Positional `$` is also tested on a dotted path whose array sits above another array (arrays at two or more levels of the path), because the matched element is chosen from the outermost array.
 
 ---
 
