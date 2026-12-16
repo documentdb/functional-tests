@@ -272,8 +272,8 @@ STDDEVSAMP_OPERAND_VALUE_CLASSES_BASIC_TESTS: list[ExpressionTestCase] = [
     ),
     ExpressionTestCase(
         "int32_and_int32_and_array_of_infinity_gives_double",
-        expression={"$stdDevSamp": [22, 13, [FLOAT_INFINITY]]},
-        expected=6.363961030678928,
+        expression={"$stdDevSamp": [25, 13, [FLOAT_INFINITY]]},
+        expected=8.48528137423857,
         msg=(
             "Should return the double result for int32 and int32 and array of Infinity operands, "
             "giving a double result"
