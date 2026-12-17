@@ -28,77 +28,68 @@ from documentdb_tests.framework.parametrize import pytest_params
 # value.
 MEDIAN_OPERAND_VALUE_CLASSES_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
-        "string_rejected_as_missing_field",
+        "spec_without_input_rejected_as_missing_field",
         expression={"$median": {"method": "approximate"}},
         error_code=MISSING_FIELD_ERROR,
-        msg="Should reject string operands, rejected with missing field with error 40414",
+        msg="Should reject a spec without input, rejected with missing field with error 40414",
     ),
     ExpressionTestCase(
-        "int32_rejected_as_missing_field",
+        "spec_without_method_rejected_as_missing_field",
         expression={"$median": {"input": "$a"}},
         doc={"a": 1},
         error_code=MISSING_FIELD_ERROR,
-        msg="Should reject int32 operands, rejected with missing field with error 40414",
+        msg="Should reject a spec without method, rejected with missing field with error 40414",
     ),
     ExpressionTestCase(
-        "int32_and_string_rejected_as_bad_value",
+        "unknown_method_string_rejected_as_bad_value",
         expression={"$median": {"input": "$a", "method": "rknpg"}},
         doc={"a": 1},
         error_code=BAD_VALUE_ERROR,
-        msg="Should reject int32 and string operands, rejected with bad value with error 2",
+        msg="Should reject an unknown method string, rejected with bad value with error 2",
     ),
     ExpressionTestCase(
-        "int32_and_int32_rejected_as_type_mismatch",
+        "int32_method_rejected_as_type_mismatch",
         expression={"$median": {"input": "$a", "method": 7}},
         doc={"a": 1},
         error_code=TYPE_MISMATCH_ERROR,
-        msg="Should reject int32 and int32 operands, rejected with type mismatch with error 14",
+        msg="Should reject an int32 method, rejected with type mismatch with error 14",
     ),
     ExpressionTestCase(
-        "int32_and_int32_and_string_rejected_as_unrecognized_command_field",
+        "extra_field_rejected_as_unrecognized_command_field",
         expression={"$median": {"input": "$a", "method": "approximate", "extra": 1}},
         doc={"a": 1},
         error_code=UNRECOGNIZED_COMMAND_FIELD_ERROR,
         msg=(
-            "Should reject int32 and int32 and string operands, rejected with unrecognized "
-            "command field with error 40415"
+            "Should reject a spec with an extra field, rejected with unrecognized command "
+            "field with error 40415"
         ),
     ),
     ExpressionTestCase(
-        "int32_rejected_as_percentile_spec_not_object",
+        "int32_argument_rejected_as_spec_not_object",
         expression={"$median": 15},
         error_code=MEDIAN_ACCUMULATOR_SPEC_NOT_OBJECT_ERROR,
-        msg=(
-            "Should reject int32 operands, rejected with percentile spec not object with error "
-            "7436201"
-        ),
+        msg="Should reject an int32 argument, rejected with spec not object with error 7436201",
     ),
     ExpressionTestCase(
-        "string_rejected_as_percentile_spec_not_object",
+        "string_argument_rejected_as_spec_not_object",
         expression={"$median": "uryyb"},
         error_code=MEDIAN_ACCUMULATOR_SPEC_NOT_OBJECT_ERROR,
-        msg=(
-            "Should reject string operands, rejected with percentile spec not object with error "
-            "7436201"
-        ),
+        msg="Should reject a string argument, rejected with spec not object with error 7436201",
     ),
     ExpressionTestCase(
-        "int32_and_int32_and_int32_rejected_as_percentile_spec_not_object",
+        "array_of_int32_argument_rejected_as_spec_not_object",
         expression={"$median": [1, 12, 13]},
         error_code=MEDIAN_ACCUMULATOR_SPEC_NOT_OBJECT_ERROR,
         msg=(
-            "Should reject int32 and int32 and int32 operands, rejected with percentile spec not "
-            "object with error 7436201"
+            "Should reject an array of int32 argument, rejected with spec not object with "
+            "error 7436201"
         ),
     ),
     ExpressionTestCase(
-        "boolean_rejected_as_percentile_spec_not_object",
+        "boolean_argument_rejected_as_spec_not_object",
         expression={"$median": True},
         error_code=MEDIAN_ACCUMULATOR_SPEC_NOT_OBJECT_ERROR,
-        msg=(
-            "Should reject boolean operands, rejected with percentile spec not object with error "
-            "7436201"
-        ),
+        msg="Should reject a boolean argument, rejected with spec not object with error 7436201",
     ),
     ExpressionTestCase(
         "empty_object_argument_rejected_as_missing_field",

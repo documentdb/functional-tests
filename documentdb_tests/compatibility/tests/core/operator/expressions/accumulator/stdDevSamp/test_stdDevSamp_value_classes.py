@@ -214,10 +214,10 @@ STDDEVSAMP_OPERAND_VALUE_CLASSES_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return null for document operands, giving a null result",
     ),
     ExpressionTestCase(
-        "missing_field_gives_null_variant2",
+        "missing_field_gives_null",
         expression={"$stdDevSamp": "$a_absent"},
         expected=None,
-        msg="Should return null for missing field operands, giving a null result",
+        msg="Should return null for a missing field",
     ),
     ExpressionTestCase(
         "array_of_string_gives_null",
