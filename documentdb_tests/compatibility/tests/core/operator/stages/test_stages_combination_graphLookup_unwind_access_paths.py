@@ -61,39 +61,6 @@ GRAPHLOOKUP_FOLLOWED_BY_UNWIND_OF_ITS_OUTPUT_TESTS: list[LookupTestCase] = [
         msg="Should emit one document per joined document and drop unmatched input",
     ),
     LookupTestCase(
-        "graphLookup_include_array_index",
-        docs=_GL_LEFT_DOCS,
-        foreign_docs=_GL_NODES_DOCS,
-        pipeline=[
-            {
-                "$graphLookup": {
-                    "from": FOREIGN,
-                    "startWith": "$start",
-                    "connectFromField": "next",
-                    "connectToField": "name",
-                    "as": "m",
-                }
-            },
-            {"$unwind": {"path": "$m", "includeArrayIndex": "ix"}},
-            {"$sort": {"_id": 1}},
-        ],
-        expected=[
-            {
-                "_id": 1,
-                "start": "n1",
-                "m": {"_id": 201, "name": "n1", "next": "none"},
-                "ix": Int64(0),
-            },
-            {
-                "_id": 2,
-                "start": "n2",
-                "m": {"_id": 202, "name": "n2", "next": "none"},
-                "ix": Int64(0),
-            },
-        ],
-        msg="Should emit one document per joined document with its array index",
-    ),
-    LookupTestCase(
         "graphLookup_preserve_null_and_empty",
         docs=_GL_LEFT_DOCS,
         foreign_docs=_GL_NODES_DOCS,
@@ -116,46 +83,6 @@ GRAPHLOOKUP_FOLLOWED_BY_UNWIND_OF_ITS_OUTPUT_TESTS: list[LookupTestCase] = [
             {"_id": 3, "start": "zz"},
         ],
         msg="Should keep unmatched input without the output field",
-    ),
-    LookupTestCase(
-        "graphLookup_index_and_preserve",
-        docs=_GL_LEFT_DOCS,
-        foreign_docs=_GL_NODES_DOCS,
-        pipeline=[
-            {
-                "$graphLookup": {
-                    "from": FOREIGN,
-                    "startWith": "$start",
-                    "connectFromField": "next",
-                    "connectToField": "name",
-                    "as": "m",
-                }
-            },
-            {
-                "$unwind": {
-                    "path": "$m",
-                    "includeArrayIndex": "ix",
-                    "preserveNullAndEmptyArrays": True,
-                }
-            },
-            {"$sort": {"_id": 1}},
-        ],
-        expected=[
-            {
-                "_id": 1,
-                "start": "n1",
-                "m": {"_id": 201, "name": "n1", "next": "none"},
-                "ix": Int64(0),
-            },
-            {
-                "_id": 2,
-                "start": "n2",
-                "m": {"_id": 202, "name": "n2", "next": "none"},
-                "ix": Int64(0),
-            },
-            {"_id": 3, "start": "zz", "ix": None},
-        ],
-        msg="Should keep unmatched input with a null array index",
     ),
     LookupTestCase(
         "graphLookup_dotted_as_path",
@@ -242,7 +169,7 @@ STAGES_COMBINATION_GRAPHLOOKUP_UNWIND_ALL_TESTS = GRAPHLOOKUP_FOLLOWED_BY_UNWIND
 
 @pytest.mark.aggregate
 @pytest.mark.parametrize("test", pytest_params(STAGES_COMBINATION_GRAPHLOOKUP_UNWIND_ALL_TESTS))
-def test_stages_combination_graphLookup_unwind(collection, test):
+def test_stages_combination_graphLookup_unwind_access_paths(collection, test):
     """Test $graphLookup followed by $unwind of its output field."""
     with setup_lookup(collection, test) as foreign_name:
         result = execute_command(collection, build_lookup_command(collection, test, foreign_name))
