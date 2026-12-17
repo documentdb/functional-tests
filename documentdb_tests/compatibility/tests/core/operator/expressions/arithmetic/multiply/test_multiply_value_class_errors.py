@@ -39,12 +39,12 @@ MULTIPLY_OPERAND_VALUE_CLASSES_ERRORS_TESTS: list[ExpressionTestCase] = [
         msg="Should reject Decimal128 and date operands, rejected with type mismatch with error 14",
     ),
     ExpressionTestCase(
-        "decimal128_and_minkey_or_maxkey_rejected_as_type_mismatch",
+        "decimal128_and_minkey_rejected_as_type_mismatch",
         expression={"$multiply": ["$a", MinKey()]},
         doc={"a": Decimal128("2")},
         error_code=TYPE_MISMATCH_ERROR,
         msg=(
-            "Should reject Decimal128 and MinKey or MaxKey operands, rejected with type mismatch "
+            "Should reject Decimal128 and MinKey operands, rejected with type mismatch "
             "with error 14"
         ),
     ),
