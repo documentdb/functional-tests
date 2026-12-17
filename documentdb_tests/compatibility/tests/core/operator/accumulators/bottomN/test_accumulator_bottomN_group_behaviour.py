@@ -1,4 +1,4 @@
-"""Tests for the $bottomN accumulator in $group: constant output, sortBy ties."""
+"""Tests for the $bottomN accumulator in $group: constant output, sortBy ties and direction."""
 
 from __future__ import annotations
 
@@ -128,7 +128,26 @@ SORTBY_TIES_TESTS: list[AccumulatorTestCase] = [
     ),
 ]
 
-ALL_TESTS = CONSTANT_OUTPUT_TESTS + SORTBY_TIES_TESTS
+# Property [SortBy Direction]: sortBy direction over several groups.
+SORTBY_DIRECTION_TESTS: list[AccumulatorTestCase] = [
+    AccumulatorTestCase(
+        "group_sort_dir_ascending",
+        docs=GROUP_DOCS,
+        pipeline=[
+            {
+                "$group": {
+                    "_id": "$g",
+                    "result": {"$bottomN": {"n": 2, "output": "$v", "sortBy": {"v": 1}}},
+                }
+            },
+            {"$sort": {"_id": 1}},
+        ],
+        expected=[{"_id": "A", "result": [40, 60]}, {"_id": "B", "result": [30, 50]}],
+        msg="$bottomN with an ascending sortBy should return the largest values per group",
+    ),
+]
+
+ALL_TESTS = CONSTANT_OUTPUT_TESTS + SORTBY_TIES_TESTS + SORTBY_DIRECTION_TESTS
 
 
 @pytest.mark.parametrize("test", pytest_params(ALL_TESTS))

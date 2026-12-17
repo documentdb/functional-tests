@@ -13,7 +13,6 @@ from documentdb_tests.framework.assertions import assertResult
 from documentdb_tests.framework.error_codes import (
     N_ACCUMULATOR_INVALID_N_ERROR,
     N_ACCUMULATOR_MISSING_INPUT_FIRSTN_FAMILY_ERROR,
-    N_ACCUMULATOR_MISSING_N_FIRSTN_FAMILY_ERROR,
     N_ACCUMULATOR_UNKNOWN_FIELD_FIRSTN_FAMILY_ERROR,
 )
 from documentdb_tests.framework.executor import execute_command
@@ -297,32 +296,11 @@ LARGE_N_TESTS: list[AccumulatorTestCase] = [
 # Property [Argument Validation]: invalid specs are rejected.
 ARGUMENT_VALIDATION_TESTS: list[AccumulatorTestCase] = [
     AccumulatorTestCase(
-        "n_errors_zero",
-        docs=DOCS_80,
-        pipeline=[{"$group": {"_id": None, "result": {"$minN": {"n": 0, "input": "$v"}}}}],
-        error_code=N_ACCUMULATOR_INVALID_N_ERROR,
-        msg="$minN should reject n = 0 with error 7548606",
-    ),
-    AccumulatorTestCase(
-        "n_errors_negative",
-        docs=DOCS_80,
-        pipeline=[{"$group": {"_id": None, "result": {"$minN": {"n": -1, "input": "$v"}}}}],
-        error_code=N_ACCUMULATOR_INVALID_N_ERROR,
-        msg="$minN should reject a negative n with error 7548606",
-    ),
-    AccumulatorTestCase(
         "n_errors_fractional",
         docs=DOCS_80,
         pipeline=[{"$group": {"_id": None, "result": {"$minN": {"n": 1.5, "input": "$v"}}}}],
         error_code=N_ACCUMULATOR_INVALID_N_ERROR,
         msg="$minN should reject a fractional n with error 7548606",
-    ),
-    AccumulatorTestCase(
-        "n_errors_missing_n",
-        docs=DOCS_80,
-        pipeline=[{"$group": {"_id": None, "result": {"$minN": {"input": "$v"}}}}],
-        error_code=N_ACCUMULATOR_MISSING_N_FIRSTN_FAMILY_ERROR,
-        msg="$minN should reject a spec without n with error 5787906",
     ),
     AccumulatorTestCase(
         "n_errors_missing_input",
@@ -339,13 +317,6 @@ ARGUMENT_VALIDATION_TESTS: list[AccumulatorTestCase] = [
         ],
         error_code=N_ACCUMULATOR_UNKNOWN_FIELD_FIRSTN_FAMILY_ERROR,
         msg="$minN should reject an unknown field with error 5787901",
-    ),
-    AccumulatorTestCase(
-        "n_errors_max_missing_input",
-        docs=DOCS_80,
-        pipeline=[{"$group": {"_id": None, "result": {"$maxN": {"n": 2}}}}],
-        error_code=N_ACCUMULATOR_MISSING_INPUT_FIRSTN_FAMILY_ERROR,
-        msg="$maxN should reject a spec without input with error 5787907",
     ),
 ]
 

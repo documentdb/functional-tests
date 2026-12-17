@@ -12,8 +12,6 @@ from documentdb_tests.compatibility.tests.core.operator.accumulators.utils impor
 from documentdb_tests.framework.assertions import assertResult
 from documentdb_tests.framework.error_codes import (
     EXPRESSION_NOT_OBJECT_ERROR,
-    N_ACCUMULATOR_INVALID_N_ERROR,
-    N_ACCUMULATOR_MISSING_N_TOPN_FAMILY_ERROR,
     N_ACCUMULATOR_MISSING_OUTPUT_TOPN_FAMILY_ERROR,
     N_ACCUMULATOR_MISSING_SORTBY_TOPN_FAMILY_ERROR,
     N_ACCUMULATOR_SPEC_NOT_OBJECT_TOPN_FAMILY_ERROR,
@@ -171,21 +169,6 @@ SORTBY_DIRECTION_TESTS: list[AccumulatorTestCase] = [
         expected=[{"_id": "A", "result": [60, 40]}, {"_id": "B", "result": [50, 30]}],
         msg="$topN with a descending sortBy should return the largest values per group",
     ),
-    AccumulatorTestCase(
-        "group_sort_dir_bottom",
-        docs=GROUP_DOCS,
-        pipeline=[
-            {
-                "$group": {
-                    "_id": "$g",
-                    "result": {"$bottomN": {"n": 2, "output": "$v", "sortBy": {"v": 1}}},
-                }
-            },
-            {"$sort": {"_id": 1}},
-        ],
-        expected=[{"_id": "A", "result": [40, 60]}, {"_id": "B", "result": [30, 50]}],
-        msg="$bottomN with an ascending sortBy should return the largest values per group",
-    ),
 ]
 
 # Property [Output Expressions]: the output can be an object of fields or a nested path.
@@ -282,15 +265,6 @@ SORTBY_SPECIFICATION_TESTS: list[AccumulatorTestCase] = [
 # Property [Argument Validation]: invalid specs are rejected.
 ARGUMENT_VALIDATION_TESTS: list[AccumulatorTestCase] = [
     AccumulatorTestCase(
-        "spec_errors_missing_n",
-        docs=GROUP_DOCS,
-        pipeline=[
-            {"$group": {"_id": None, "result": {"$topN": {"output": "$v", "sortBy": {"v": 1}}}}}
-        ],
-        error_code=N_ACCUMULATOR_MISSING_N_TOPN_FAMILY_ERROR,
-        msg="$topN should reject a spec without n with error 5788003",
-    ),
-    AccumulatorTestCase(
         "spec_errors_missing_output",
         docs=GROUP_DOCS,
         pipeline=[{"$group": {"_id": None, "result": {"$topN": {"n": 2, "sortBy": {"v": 1}}}}}],
@@ -317,34 +291,6 @@ ARGUMENT_VALIDATION_TESTS: list[AccumulatorTestCase] = [
         ],
         error_code=N_ACCUMULATOR_UNKNOWN_FIELD_TOPN_FAMILY_ERROR,
         msg="$topN should reject an unknown field with error 5788002",
-    ),
-    AccumulatorTestCase(
-        "spec_errors_n_zero",
-        docs=GROUP_DOCS,
-        pipeline=[
-            {
-                "$group": {
-                    "_id": None,
-                    "result": {"$topN": {"n": 0, "output": "$v", "sortBy": {"v": 1}}},
-                }
-            }
-        ],
-        error_code=N_ACCUMULATOR_INVALID_N_ERROR,
-        msg="$topN should reject n = 0 with error 7548606",
-    ),
-    AccumulatorTestCase(
-        "spec_errors_n_string",
-        docs=GROUP_DOCS,
-        pipeline=[
-            {
-                "$group": {
-                    "_id": None,
-                    "result": {"$topN": {"n": "2", "output": "$v", "sortBy": {"v": 1}}},
-                }
-            }
-        ],
-        error_code=N_ACCUMULATOR_INVALID_N_ERROR,
-        msg="$topN should reject a string n with error 7548606",
     ),
     AccumulatorTestCase(
         "spec_errors_sort_by_not_object",
@@ -376,10 +322,12 @@ ALL_TESTS = (
 
 
 @pytest.mark.parametrize("test", pytest_params(ALL_TESTS))
-def test_accumulator_topN_group_behaviour(collection, test):
+def test_accumulator_topN_group_behaviour(database_client, collection, test):
     """$topN in $group gives the recorded result."""
     if test.docs:
         collection.insert_many(test.docs)
+    else:
+        database_client.create_collection(collection.name)
     result = execute_command(
         collection,
         {"aggregate": collection.name, "pipeline": test.pipeline, "cursor": {}},

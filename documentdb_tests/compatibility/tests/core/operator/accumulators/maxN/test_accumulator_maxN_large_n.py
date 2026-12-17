@@ -1,4 +1,4 @@
-"""Tests for the $maxN accumulator in $group with n above the initial result size."""
+"""Tests for the $maxN accumulator in $group: n above the initial result size and arguments."""
 
 from __future__ import annotations
 
@@ -8,6 +8,9 @@ from documentdb_tests.compatibility.tests.core.operator.accumulators.utils impor
     AccumulatorTestCase,
 )
 from documentdb_tests.framework.assertions import assertResult
+from documentdb_tests.framework.error_codes import (
+    N_ACCUMULATOR_MISSING_INPUT_FIRSTN_FAMILY_ERROR,
+)
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 
@@ -286,7 +289,18 @@ LARGE_N_TESTS: list[AccumulatorTestCase] = [
     ),
 ]
 
-ALL_TESTS = LARGE_N_TESTS
+# Property [Argument Validation]: invalid specs are rejected.
+ARGUMENT_VALIDATION_TESTS: list[AccumulatorTestCase] = [
+    AccumulatorTestCase(
+        "n_errors_missing_input",
+        docs=DOCS_80,
+        pipeline=[{"$group": {"_id": None, "result": {"$maxN": {"n": 2}}}}],
+        error_code=N_ACCUMULATOR_MISSING_INPUT_FIRSTN_FAMILY_ERROR,
+        msg="$maxN should reject a spec without input with error 5787907",
+    ),
+]
+
+ALL_TESTS = LARGE_N_TESTS + ARGUMENT_VALIDATION_TESTS
 
 
 @pytest.mark.parametrize("test", pytest_params(ALL_TESTS))

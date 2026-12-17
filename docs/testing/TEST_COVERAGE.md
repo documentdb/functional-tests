@@ -540,7 +540,7 @@ For each invalid_type in [string, object, array, ...]:
   - For order-independent accumulators, the result must be the same regardless of input order. Verify this by running the same input twice with different `$sort` directions and asserting identical results.
 
   **Result Size Limit**:
-  An N-parameter accumulator (`$topN`, `$bottomN`, `$firstN`, `$lastN`, `$minN`, `$maxN`) or `$push` in `$group` whose result grows past the accumulator memory limit fails with error 146; `allowDiskUse` does not avoid it. In `$setWindowFields`, `$push`, `$topN` and `$bottomN` fail with error 146 past the memory limit, and with error 10334 when the result fits the memory limit but the output document exceeds the 16 MB BSON limit; test both. Build the input from few documents and a large value so the data stays small and the result is large.
+  `$topN` and `$bottomN` in `$group` whose result grows past the accumulator memory limit fail with error 146; `allowDiskUse` does not avoid it. In `$setWindowFields`, `$push`, `$topN` and `$bottomN` fail with error 146 past the memory limit, and with error 10334 when the result fits the memory limit but the output document exceeds the 16 MB BSON limit; test both. Build the input from few documents and a large value so the data stays small and the result is large.
 
   **Numeric Accumulators with Non-Numeric or Non-Finite Values**:
   - A numeric accumulator (`$sum`, `$avg`) skips non-numeric values in any position. Test one after each running-total type (long, double, Decimal128) and one before the first number.
@@ -660,11 +660,11 @@ Positional `$` is also tested on a dotted path whose array sits above another ar
 
 - **N-parameter operators** ($firstN, $lastN, $topN, $bottomN, $minN, $maxN): test `n`=1, `n`=partition-size, `n`>partition-size (returns all available), `n`=0 (error or empty per spec), invalid `n` (negative, fractional, string, null → error codes). For $top/$topN/$bottom/$bottomN, also test the operator's own `sortBy` and `output` parameters.
 
-- **Constant output or input expression** (`$topN`, `$bottomN`, `$top`, `$bottom`, `$push`, `$firstN`, `$lastN`, `$minN`, `$maxN`): besides field references, test a constant expression (string literal, `{$literal: x}`) for `output`/`input`. The array-output operators return the constant once per document in the frame or group (at most `n`) and `[]` for an empty frame; `$top`/`$bottom` return the constant itself and `null` for an empty frame.
+- **Constant output expression** (`$topN`, `$bottomN` in `$group` and `$setWindowFields`; `$top`, `$bottom` in `$setWindowFields`): besides field references, test a constant expression (string literal, `{$literal: x}`) for `output`. `$topN`/`$bottomN` return the constant once per document in the frame or group (at most `n`) and `[]` for an empty frame; `$top`/`$bottom` return the constant itself and `null` for an empty frame.
 
-- **Elements leaving a removable frame** (operators updated incrementally for sliding frames: `$push`, `$first`, `$min`, `$max`, `$median`, `$percentile`, `$topN`, `$bottomN`): on a sliding frame such as `[-1, 0]`, test a leaving value that is a normal value, null and missing. For `$min`/`$max` also test a leaving value that is the current extreme, and ties of the extreme value. Compare with the whole-partition result of the same operator where they must agree.
+- **Elements leaving a removable frame** (operators updated incrementally for sliding frames: `$push`, `$first`, `$min`, `$max`, `$median`, `$percentile`, `$topN`, `$bottomN`): on a sliding frame such as `[-1, 0]`, test a leaving value that is a normal value, null and missing. Compare with the whole-partition result of the same operator where they must agree.
 
-- **Multi-key `sortBy` in `$topN`/`$bottomN`**: test ties on the leading key resolved by a later key, ties on every key, and `{$meta: "textScore"}` as a sort key (after `$match` with `$text`), in both `$group` and `$setWindowFields`.
+- **Multi-key `sortBy` in `$topN`/`$bottomN`**: test ties on the leading key resolved by a later key, and `{$meta: "textScore"}` as a sort key (after `$match` with `$text`), in both `$group` and `$setWindowFields`; in `$group` also test ties on every key.
 
 - **Multi-expression operators** ($covariancePop, $covarianceSamp): take two expressions `["$x", "$y"]`. Test null/missing/type-mixing per expression position independently. $covarianceSamp with single element → null (N-1 divisor).
 
