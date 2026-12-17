@@ -537,6 +537,7 @@ For each invalid_type in [string, object, array, ...]:
   Some accumulators are order-dependent (their result depends on input order); others are order-independent. Verify per accumulator which category it belongs to per its spec, and:
 
   - For order-dependent accumulators, tests asserting a specific result must include a preceding `$sort`. Tests without `$sort` are flaky. (e.g. $first)
+  - For order-dependent accumulators in a grouping stage (`$group`, `$bucket`, `$bucketAuto`), also test the preceding `$sort` with a document-changing stage (`$project`, `$addFields`) between it and the grouping stage, with the accumulator reading a field that stage computed, because the sort order must survive the intervening stage.
   - For order-independent accumulators, the result must be the same regardless of input order. Verify this by running the same input twice with different `$sort` directions and asserting identical results.
 
   **Numeric Accumulators with Non-Numeric or Non-Finite Values**:
@@ -610,6 +611,8 @@ Same shape as §11, applied to a different axis: §11 covers expression operator
 
 Positional `$` is also tested on a dotted path whose array sits above another array (arrays at two or more levels of the path), because the matched element is chosen from the outermost array.
 
+A command that applies a projection to a document it modifies (`findAndModify` `fields`) tests positional `$` in each return mode it allows: the pre-image, the removed document, the post-image (rejected) and a query that matches no array element.
+
 ---
 
 ### 22. Window Operator Coverage
@@ -638,6 +641,7 @@ Positional `$` is also tested on a dotted path whose array sits above another ar
   - Unknown top-level keys in the `$setWindowFields` stage document are rejected with an error.
 - Documents-mode frame boundaries: using `$sum` as a sample operator, verify that document-based frame boundary specifications (centered, trailing, leading, non-overlapping) correctly control which documents are selected into the window. Edge cases: empty frame, single-element frame, and frame wider than the partition.
 - Range-mode frame boundaries: using `$sum` as a sample operator, verify that numeric range-based frame bounds correctly define the window of documents selected for computation.
+- Range and time-range frames whose both bounds are `"unbounded"` still type-check every `sortBy` value: test `["unbounded", "unbounded"]` once without `unit` with a non-numeric `sortBy` value and once with `unit` with a non-date `sortBy` value (each errors), next to the success cases, because a frame that needs no offset can skip the per-document check.
 - Time-range-mode frame boundaries: using `$sum` as a sample operator, verify that time-based range frame bounds correctly define the window of documents selected for computation.
 - Partitioning: using `$sum` as a sample operator, verify that the stage correctly isolates computation within each partition when data spans multiple partitions.
 - Sort interaction: using `$sum` as a sample operator, verify that the stage respects the specified sort order and that changing sort order produces correspondingly different results.
@@ -832,6 +836,7 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Negative zero**: `DOUBLE_NEGATIVE_ZERO` and `DECIMAL128_NEGATIVE_ZERO` behavior (if numeric operator)
 - [ ] **Double precision boundaries**: `DOUBLE_NEAR_MAX`, `DOUBLE_MIN_SUBNORMAL`, `DOUBLE_NEAR_MIN` (if accepts double)
 - [ ] **Change stream event**: emission, non-emission, gating options, event shape, payload fidelity, scope and resumption, collection variants (if change stream event)
+- [ ] **Multi-index plans**: when a filter can be answered by combining indexes, test the result with those indexes present: an AND of predicates on two separately indexed fields, an `$or` with an index per arm, an `$or` arm that only a partial index's filter matches, and an `$or` arm with `$ne`, `$nin`, `$type` or `$regex` on an indexed field; assert returned documents only, never plan stage names
 - [ ] **Access-path-dependent results**: when a command can be served from an index alone or from the documents and the answers can differ (absent field as null, key order), test the index-served shape (every filter, sort and projection field in one non-multikey index, `_id` excluded) and its fetch counterpart (one field outside the index, or a multikey index); assert returned documents only, never plan stage names; when key order is the difference, compare with an order-sensitive assertion (the default document comparison ignores field order)
 
 ---
