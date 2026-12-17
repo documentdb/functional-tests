@@ -19,6 +19,8 @@ from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DATE_Y2K,
     DOUBLE_MAX_FITTING_INT64,
+    FLOAT_INFINITY,
+    FLOAT_NEGATIVE_INFINITY,
     INT32_OVERFLOW,
     OID_EPOCH,
     TS_EPOCH,
@@ -270,6 +272,20 @@ LASTN_BSON_TYPE_ORDERING_BASIC_TESTS: list[ExpressionTestCase] = [
         msg=(
             "Should return an array of 13 elements for an input holding one value of each of "
             "thirteen BSON types, MinKey and MaxKey included"
+        ),
+    ),
+    ExpressionTestCase(
+        "non_finite_and_decimal128_elements",
+        expression={
+            "$lastN": {
+                "n": 5,
+                "input": [FLOAT_INFINITY, FLOAT_NEGATIVE_INFINITY, Decimal128("42.5"), 0, -5],
+            }
+        },
+        expected=[FLOAT_INFINITY, FLOAT_NEGATIVE_INFINITY, Decimal128("42.5"), 0, -5],
+        msg=(
+            "Should return the input unchanged for an input holding both infinities, a "
+            "Decimal128 and ints"
         ),
     ),
 ]
