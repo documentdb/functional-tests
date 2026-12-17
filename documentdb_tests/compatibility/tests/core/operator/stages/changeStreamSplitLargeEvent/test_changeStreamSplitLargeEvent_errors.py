@@ -2,7 +2,7 @@
 $changeStreamSplitLargeEvent argument and resume errors.
 
 Tests that the stage takes only an empty document, needs to be present to resume from a
-fragment token, and needs the event _id.
+fragment token.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from documentdb_tests.framework.error_codes import (
     CHANGE_STREAM_FATAL_ERROR,
     CHANGE_STREAM_SPLIT_INVALID_SPEC_ERROR,
 )
-from documentdb_tests.framework.executor import execute_command, execute_command_until
+from documentdb_tests.framework.executor import execute_command
 
 pytestmark = [pytest.mark.requires(change_streams=True), pytest.mark.aggregate]
 
@@ -132,24 +132,4 @@ def test_changeStreamSplitLargeEvent_resume_fragment_without_stage_rejected(coll
         result,
         error_code=CHANGE_STREAM_FATAL_ERROR,
         msg="Should reject a fragment token when the stream has no split stage",
-    )
-
-
-# Property [Earlier Stages Change The Event]: the stage needs the event _id.
-def test_changeStreamSplitLargeEvent_project_removes_id_rejected(collection):
-    """Test a $project that removes _id before the split stage fails the stream."""
-    opened = _open(collection, [{"$project": {"_id": 0}}, SPLIT], fullDocument="updateLookup")
-    collection.insert_one({"_id": 1})
-    if isinstance(opened, Exception):
-        result = opened
-    else:
-        result = execute_command_until(
-            collection,
-            {"getMore": opened["cursor"]["id"], "collection": collection.name, "maxTimeMS": 500},
-            lambda r: bool(r["cursor"]["nextBatch"]),
-        )
-    assertResult(
-        result,
-        error_code=CHANGE_STREAM_FATAL_ERROR,
-        msg="Should fail the stream when an earlier stage removes the event _id",
     )

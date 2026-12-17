@@ -2,7 +2,8 @@
 $changeStreamSplitLargeEvent combination with stages before it.
 
 Tests that the size check applies to the event as the stages before the split stage left it:
-$match, $project, $addFields and $replaceRoot.
+$match, $project, $addFields and $replaceRoot, and that an earlier stage removing the event _id
+fails the stream.
 """
 
 from __future__ import annotations
@@ -13,7 +14,8 @@ from typing import Any
 import pytest
 
 from documentdb_tests.framework.assertions import assertResult
-from documentdb_tests.framework.executor import execute_command
+from documentdb_tests.framework.error_codes import CHANGE_STREAM_FATAL_ERROR
+from documentdb_tests.framework.executor import execute_command, execute_command_until
 
 pytestmark = [pytest.mark.requires(change_streams=True), pytest.mark.aggregate]
 
@@ -111,3 +113,23 @@ def test_changeStreamSplitLargeEvent_earlier_stages(collection, stages, expected
     if not isinstance(events, Exception):
         events = {"splits": [e.get("splitEvent") for e in events]}
     assertResult(events, expected={"splits": expected}, msg=msg, raw_res=True, properties=False)
+
+
+# Property [Earlier Stages Change The Event]: the stage needs the event _id.
+def test_changeStreamSplitLargeEvent_project_removes_id_rejected(collection):
+    """Test a $project that removes _id before the split stage fails the stream."""
+    opened = _open(collection, [{"$project": {"_id": 0}}, SPLIT], fullDocument="updateLookup")
+    collection.insert_one({"_id": 1})
+    if isinstance(opened, Exception):
+        result = opened
+    else:
+        result = execute_command_until(
+            collection,
+            {"getMore": opened["cursor"]["id"], "collection": collection.name, "maxTimeMS": 500},
+            lambda r: bool(r["cursor"]["nextBatch"]),
+        )
+    assertResult(
+        result,
+        error_code=CHANGE_STREAM_FATAL_ERROR,
+        msg="Should fail the stream when an earlier stage removes the event _id",
+    )
