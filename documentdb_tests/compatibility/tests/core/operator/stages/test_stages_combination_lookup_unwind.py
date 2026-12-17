@@ -31,6 +31,7 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "as": "cust",
                     "localField": "cid",
                     "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
                 }
             },
             {"$unwind": {"path": "$cust", "includeArrayIndex": "pos"}},
@@ -50,6 +51,7 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "as": "cust",
                     "localField": "cid",
                     "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
                 }
             },
             {"$unwind": {"path": "$cust", "includeArrayIndex": "pos"}},
@@ -122,6 +124,7 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "as": "cust",
                     "localField": "cid",
                     "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
                 }
             },
             {
@@ -152,6 +155,7 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "as": "cust",
                     "localField": "cid",
                     "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
                 }
             },
             {
@@ -186,6 +190,7 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "as": "cust",
                     "localField": "cid",
                     "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
                 }
             },
             {"$unwind": {"path": "$cust", "includeArrayIndex": "pos"}},
@@ -211,6 +216,7 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "as": "cust",
                     "localField": "cid",
                     "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
                 }
             },
             {"$unwind": {"path": "$cust", "includeArrayIndex": "cust"}},
@@ -233,6 +239,7 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "as": "cust",
                     "localField": "cid",
                     "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
                 }
             },
             {
@@ -260,7 +267,10 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "from": FOREIGN,
                     "as": "cust",
                     "let": {"c": "$cid"},
-                    "pipeline": [{"$match": {"$expr": {"$eq": ["$cid", "$$c"]}}}],
+                    "pipeline": [
+                        {"$match": {"$expr": {"$eq": ["$cid", "$$c"]}}},
+                        {"$sort": {"_id": 1}},
+                    ],
                 }
             },
             {"$unwind": {"path": "$cust", "includeArrayIndex": "pos"}},
@@ -283,6 +293,7 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "as": "out.c",
                     "localField": "cid",
                     "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
                 }
             },
             {"$unwind": {"path": "$out.c", "includeArrayIndex": "out"}},
@@ -299,7 +310,15 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
         docs=[{"_id": "o1", "cid": 1}],
         foreign_docs=[{"_id": "c1", "cid": 1}, {"_id": "c2", "cid": 1}],
         pipeline=[
-            {"$lookup": {"from": FOREIGN, "as": "out", "localField": "cid", "foreignField": "cid"}},
+            {
+                "$lookup": {
+                    "from": FOREIGN,
+                    "as": "out",
+                    "localField": "cid",
+                    "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
+                }
+            },
             {"$unwind": {"path": "$out", "includeArrayIndex": "out.pos"}},
             {"$sort": {"_id": 1, "out.pos": 1}},
         ],
@@ -320,6 +339,7 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "as": "out.cust",
                     "localField": "cid",
                     "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
                 }
             },
             {"$unwind": {"path": "$out.cust", "includeArrayIndex": "out.pos"}},
@@ -342,6 +362,7 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "as": "p.q.cust",
                     "localField": "cid",
                     "foreignField": "cid",
+                    "pipeline": [{"$sort": {"_id": 1}}],
                 }
             },
             {"$unwind": {"path": "$p.q.cust", "includeArrayIndex": "p.r.s.pos"}},
@@ -371,7 +392,10 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "from": FOREIGN,
                     "as": "cust",
                     "let": {"c": "$cid"},
-                    "pipeline": [{"$match": {"$expr": {"$eq": ["$cid", "$$c"]}}}],
+                    "pipeline": [
+                        {"$match": {"$expr": {"$eq": ["$cid", "$$c"]}}},
+                        {"$sort": {"_id": 1}},
+                    ],
                 }
             },
             {
@@ -396,7 +420,10 @@ LOOKUP_UNWIND_TESTS: list[LookupTestCase] = [
                     "from": FOREIGN,
                     "as": "out.c",
                     "let": {"c": "$cid"},
-                    "pipeline": [{"$match": {"$expr": {"$eq": ["$cid", "$$c"]}}}],
+                    "pipeline": [
+                        {"$match": {"$expr": {"$eq": ["$cid", "$$c"]}}},
+                        {"$sort": {"_id": 1}},
+                    ],
                 }
             },
             {"$unwind": {"path": "$out.c", "includeArrayIndex": "out"}},
