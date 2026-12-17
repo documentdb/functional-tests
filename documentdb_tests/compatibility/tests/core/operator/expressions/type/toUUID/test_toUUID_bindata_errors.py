@@ -2,11 +2,13 @@
 $toUUID errors.
 
 Tests that $toUUID rejects a BinData subtype other than UUID (241) and a wrong argument
-count (50723).
+count (50723), a malformed UUID string and a value of another BSON type (241).
 """
 
+from datetime import datetime
+
 import pytest
-from bson import Binary
+from bson import Binary, Code, Decimal128, MaxKey, MinKey, ObjectId, Regex, Timestamp
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
@@ -80,6 +82,62 @@ TOUUID_INVALID_UUID_INPUT_ERRORS_TESTS: list[ExpressionTestCase] = [
         doc={"s": {"x": 1}},
         error_code=CONVERSION_FAILURE_ERROR,
         msg="Should reject an object field with error 241",
+    ),
+    ExpressionTestCase(
+        "object_id_field",
+        expression={"$toUUID": "$s"},
+        doc={"s": ObjectId("507f1f77bcf86cd799439011")},
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="Should reject an ObjectId field with error 241",
+    ),
+    ExpressionTestCase(
+        "date_field",
+        expression={"$toUUID": "$s"},
+        doc={"s": datetime(2020, 1, 1)},
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="Should reject a date field with error 241",
+    ),
+    ExpressionTestCase(
+        "regex_field",
+        expression={"$toUUID": "$s"},
+        doc={"s": Regex("a")},
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="Should reject a regex field with error 241",
+    ),
+    ExpressionTestCase(
+        "javascript_field",
+        expression={"$toUUID": "$s"},
+        doc={"s": Code("x")},
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="Should reject a JavaScript value field with error 241",
+    ),
+    ExpressionTestCase(
+        "timestamp_field",
+        expression={"$toUUID": "$s"},
+        doc={"s": Timestamp(1, 1)},
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="Should reject a timestamp field with error 241",
+    ),
+    ExpressionTestCase(
+        "decimal_field",
+        expression={"$toUUID": "$s"},
+        doc={"s": Decimal128("1")},
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="Should reject a Decimal128 field with error 241",
+    ),
+    ExpressionTestCase(
+        "min_key_field",
+        expression={"$toUUID": "$s"},
+        doc={"s": MinKey()},
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="Should reject a MinKey field with error 241",
+    ),
+    ExpressionTestCase(
+        "max_key_field",
+        expression={"$toUUID": "$s"},
+        doc={"s": MaxKey()},
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="Should reject a MaxKey field with error 241",
     ),
     ExpressionTestCase(
         "string_without_hyphens_field",
