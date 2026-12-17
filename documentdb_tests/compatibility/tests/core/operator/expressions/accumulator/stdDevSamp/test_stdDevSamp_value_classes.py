@@ -126,11 +126,11 @@ STDDEVSAMP_OPERAND_VALUE_CLASSES_BASIC_TESTS: list[ExpressionTestCase] = [
         ),
     ),
     ExpressionTestCase(
-        "missing_field_gives_null",
+        "path_through_array_of_documents_gives_double",
         expression={"$stdDevSamp": "$a.b"},
         doc={"a": [{"b": 11}, {"b": 12}, {"b": 14}]},
         expected=1.5275252316519465,
-        msg="Should return the double result for missing field operands, giving a null result",
+        msg="Should return the double result for a path through an array of documents",
     ),
     ExpressionTestCase(
         "array_of_int32_gives_double_zero",
