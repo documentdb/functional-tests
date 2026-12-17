@@ -220,6 +220,21 @@ LASTN_ORDERING_BASIC_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
+# Property [Numeric Elements]: infinities and Decimal128 values in a stored array are returned
+# unchanged.
+LASTN_NUMERIC_ELEMENTS_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "non_finite_and_decimal128_elements",
+        expression={"$lastN": {"n": 5, "input": "$a"}},
+        doc={"a": [FLOAT_INFINITY, FLOAT_NEGATIVE_INFINITY, Decimal128("42.5"), 0, -5]},
+        expected=[FLOAT_INFINITY, FLOAT_NEGATIVE_INFINITY, Decimal128("42.5"), 0, -5],
+        msg=(
+            "Should return the input unchanged for a stored array holding both infinities, a "
+            "Decimal128 and ints"
+        ),
+    ),
+]
+
 # Property [Ties]: equal values of different numeric types keep their input order.
 LASTN_TIES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
@@ -274,20 +289,6 @@ LASTN_BSON_TYPE_ORDERING_BASIC_TESTS: list[ExpressionTestCase] = [
             "thirteen BSON types, MinKey and MaxKey included"
         ),
     ),
-    ExpressionTestCase(
-        "non_finite_and_decimal128_elements",
-        expression={
-            "$lastN": {
-                "n": 5,
-                "input": [FLOAT_INFINITY, FLOAT_NEGATIVE_INFINITY, Decimal128("42.5"), 0, -5],
-            }
-        },
-        expected=[FLOAT_INFINITY, FLOAT_NEGATIVE_INFINITY, Decimal128("42.5"), 0, -5],
-        msg=(
-            "Should return the input unchanged for an input holding both infinities, a "
-            "Decimal128 and ints"
-        ),
-    ),
 ]
 
 LASTN_BASIC_TESTS = (
@@ -297,6 +298,7 @@ LASTN_BASIC_TESTS = (
     + LASTN_EMPTY_AND_NULL_ELEMENTS_BASIC_TESTS
     + LASTN_ORDERING_BASIC_TESTS
     + LASTN_TIES_BASIC_TESTS
+    + LASTN_NUMERIC_ELEMENTS_BASIC_TESTS
     + LASTN_BSON_TYPE_ORDERING_BASIC_TESTS
 )
 
