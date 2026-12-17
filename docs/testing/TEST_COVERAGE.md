@@ -793,6 +793,24 @@ reference page.
 
 ---
 
+### 24. Index-Served Query Coverage
+
+**Rule**: A query that an index can serve must return the same documents whatever plan is chosen. Tests assert the returned documents only, never plan stage names, costs or estimates, and run each case with and without `hint` on the index under test.
+
+**Predicate placement on compound indexes**:
+- A query operator that can bound an index scan (equality, `$in`, `$nin`, `$ne`, `$type` with a list of types) is also tested on a non-leading field of a compound index: once with the leading field bounded by a range, once with no predicate on the leading field, and once with an equality on the leading field
+
+**Several comparisons on one field**:
+- Two lower bounds, and two upper bounds, on the same field (the more selective one decides the result)
+- An empty range: a tight range with no value inside it, and an inverted range (lower bound above upper bound)
+- Bounds of different BSON types on the same field (type bracketing applies to each bound)
+- The same equality given twice on one field, with the same value and with different values
+
+**Data distribution**:
+- At least one collection whose indexed field has a dominant repeated value and a long tail of distinct values (for example one value on 90% of the documents), queried for the dominant value, a tail value, an absent value, a range across the tail, and an `$in` mixing dominant and tail values
+
+---
+
 ## Test Category Checklist
 
 For any DocumentDB feature, ensure coverage of:
@@ -833,6 +851,7 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Double precision boundaries**: `DOUBLE_NEAR_MAX`, `DOUBLE_MIN_SUBNORMAL`, `DOUBLE_NEAR_MIN` (if accepts double)
 - [ ] **Change stream event**: emission, non-emission, gating options, event shape, payload fidelity, scope and resumption, collection variants (if change stream event)
 - [ ] **Access-path-dependent results**: when a command can be served from an index alone or from the documents and the answers can differ (absent field as null, key order), test the index-served shape (every filter, sort and projection field in one non-multikey index, `_id` excluded) and its fetch counterpart (one field outside the index, or a multikey index); assert returned documents only, never plan stage names; when key order is the difference, compare with an order-sensitive assertion (the default document comparison ignores field order)
+- [ ] **Index-served query shapes**: query operators on a non-leading compound-index field, several comparisons on one field, skewed data distribution; same documents with and without `hint` (§24)
 
 ---
 
