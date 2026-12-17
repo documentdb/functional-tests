@@ -4,8 +4,10 @@ $median results.
 Tests $median results, grouped by property: Scalar Input and Operand Value Classes.
 """
 
+import datetime
+
 import pytest
-from bson import Decimal128, Int64
+from bson import Binary, Code, Decimal128, Int64, MaxKey, MinKey, ObjectId, Regex, Timestamp
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
@@ -184,7 +186,43 @@ MEDIAN_OPERAND_VALUE_CLASSES_BASIC_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
-MEDIAN_BASIC_TESTS = MEDIAN_SCALAR_INPUT_BASIC_TESTS + MEDIAN_OPERAND_VALUE_CLASSES_BASIC_TESTS
+# Property [Input Type]: a non-numeric input field gives null and a double field gives itself.
+_INPUT_NULL_TYPE_VALUES = [
+    ("date", datetime.datetime(2020, 1, 1)),
+    ("objectid", ObjectId("000000000000000000000001")),
+    ("bindata", Binary(b"ab")),
+    ("regex", Regex("a")),
+    ("javascript", Code("1")),
+    ("timestamp", Timestamp(1, 1)),
+    ("minkey", MinKey()),
+    ("maxkey", MaxKey()),
+    ("object", {"a": 1}),
+]
+
+MEDIAN_INPUT_TYPE_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "double_field_gives_double",
+        expression={"$median": {"input": "$a", "method": "approximate"}},
+        doc={"a": 1.5},
+        expected=1.5,
+        msg="Should return the double result for a double field",
+    ),
+] + [
+    ExpressionTestCase(
+        f"{name}_field_gives_null",
+        expression={"$median": {"input": "$a", "method": "approximate"}},
+        doc={"a": value},
+        expected=None,
+        msg=f"Should return null for a {name} field",
+    )
+    for name, value in _INPUT_NULL_TYPE_VALUES
+]
+
+MEDIAN_BASIC_TESTS = (
+    MEDIAN_SCALAR_INPUT_BASIC_TESTS
+    + MEDIAN_OPERAND_VALUE_CLASSES_BASIC_TESTS
+    + MEDIAN_INPUT_TYPE_BASIC_TESTS
+)
 
 
 @pytest.mark.parametrize("test", pytest_params(MEDIAN_BASIC_TESTS))

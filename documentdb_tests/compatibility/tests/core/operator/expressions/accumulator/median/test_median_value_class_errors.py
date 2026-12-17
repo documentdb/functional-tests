@@ -6,7 +6,10 @@ missing required field (40414), an unknown field (40415) and a non-object argume
 (7436201).
 """
 
+import datetime
+
 import pytest
+from bson import Binary, Code, Decimal128, Int64, MaxKey, MinKey, ObjectId, Regex, Timestamp
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
@@ -102,7 +105,44 @@ MEDIAN_OPERAND_VALUE_CLASSES_ERRORS_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
-MEDIAN_ERRORS_TESTS = MEDIAN_OPERAND_VALUE_CLASSES_ERRORS_TESTS
+# Property [Method Type]: a method of any non-string type is rejected as a type mismatch.
+_METHOD_TYPE_VALUES = [
+    ("double", 1.5),
+    ("long", Int64(5)),
+    ("decimal128", Decimal128("2")),
+    ("boolean", True),
+    ("date", datetime.datetime(2020, 1, 1)),
+    ("objectid", ObjectId("000000000000000000000001")),
+    ("bindata", Binary(b"ab")),
+    ("regex", Regex("a")),
+    ("javascript", Code("1")),
+    ("timestamp", Timestamp(1, 1)),
+    ("minkey", MinKey()),
+    ("maxkey", MaxKey()),
+    ("object", {"a": 1}),
+    ("array", [1, 2]),
+]
+
+MEDIAN_METHOD_TYPE_ERRORS_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        f"{name}_method_rejected_as_type_mismatch",
+        expression={"$median": {"input": "$a", "method": value}},
+        doc={"a": 1},
+        error_code=TYPE_MISMATCH_ERROR,
+        msg=f"Should reject a {name} method, rejected with type mismatch with error 14",
+    )
+    for name, value in _METHOD_TYPE_VALUES
+] + [
+    ExpressionTestCase(
+        "null_method_rejected_as_missing_field",
+        expression={"$median": {"input": "$a", "method": None}},
+        doc={"a": 1},
+        error_code=MISSING_FIELD_ERROR,
+        msg="Should reject a null method, rejected with missing field with error 40414",
+    ),
+]
+
+MEDIAN_ERRORS_TESTS = MEDIAN_OPERAND_VALUE_CLASSES_ERRORS_TESTS + MEDIAN_METHOD_TYPE_ERRORS_TESTS
 
 
 @pytest.mark.parametrize("test", pytest_params(MEDIAN_ERRORS_TESTS))
