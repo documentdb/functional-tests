@@ -833,6 +833,7 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Double precision boundaries**: `DOUBLE_NEAR_MAX`, `DOUBLE_MIN_SUBNORMAL`, `DOUBLE_NEAR_MIN` (if accepts double)
 - [ ] **Change stream event**: emission, non-emission, gating options, event shape, payload fidelity, scope and resumption, collection variants (if change stream event)
 - [ ] **Access-path-dependent results**: when a command can be served from an index alone or from the documents and the answers can differ (absent field as null, key order), test the index-served shape (every filter, sort and projection field in one non-multikey index, `_id` excluded) and its fetch counterpart (one field outside the index, or a multikey index); assert returned documents only, never plan stage names; when key order is the difference, compare with an order-sensitive assertion (the default document comparison ignores field order)
+- [ ] **Index-definition-dependent results**: when an index definition decides whether a predicate may be answered from the index (a partial filter, a multikey compound index whose columns share an array path, a wildcard projection), test each query-operator shape the definition treats differently (equality, range, `$in`, `$all`, `$ne`, `$nin`, `$type`, `$exists`, `$elemMatch`) on documents where the eligible and the ineligible answer differ; hint the index only for shapes the definition makes eligible, run the ineligible shapes without a hint and expect the full answer, and assert returned documents only, never plan stage names
 
 ---
 
