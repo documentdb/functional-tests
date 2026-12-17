@@ -31,6 +31,15 @@ DATEADD_TIMEZONE_VALIDATION_ERRORS_TESTS: list[ExpressionTestCase] = [
         error_code=INVALID_TIMEZONE_ERROR,
         msg="Should reject a timezone with an embedded NUL from a field with error 40485",
     ),
+    ExpressionTestCase(
+        "timezone_with_trailing_nul_field",
+        expression={
+            "$dateAdd": {"startDate": DATE_Y2K, "unit": "day", "amount": 1, "timezone": "$tz"}
+        },
+        doc={"tz": "UTC\u0000"},
+        error_code=INVALID_TIMEZONE_ERROR,
+        msg="Should reject a timezone with a trailing NUL from a field with error 40485",
+    ),
 ]
 
 DATEADD_ERRORS_TESTS = DATEADD_TIMEZONE_VALIDATION_ERRORS_TESTS

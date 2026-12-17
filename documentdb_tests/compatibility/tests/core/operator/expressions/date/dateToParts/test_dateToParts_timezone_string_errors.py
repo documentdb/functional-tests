@@ -36,6 +36,13 @@ DATETOPARTS_TIMEZONE_VALIDATION_ERRORS_TESTS: list[ExpressionTestCase] = [
         error_code=INVALID_TIMEZONE_ERROR,
         msg="Should reject a timezone with an embedded NUL from a field with error 40485",
     ),
+    ExpressionTestCase(
+        "timezone_with_trailing_nul_field",
+        expression={"$dateToParts": {"date": DATE_Y2K, "timezone": "$tz"}},
+        doc={"tz": "UTC\u0000"},
+        error_code=INVALID_TIMEZONE_ERROR,
+        msg="Should reject a timezone with a trailing NUL from a field with error 40485",
+    ),
 ]
 
 DATETOPARTS_ERRORS_TESTS = DATETOPARTS_TIMEZONE_VALIDATION_ERRORS_TESTS

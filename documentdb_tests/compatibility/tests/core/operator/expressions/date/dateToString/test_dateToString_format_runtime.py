@@ -34,6 +34,19 @@ DATETOSTRING_FORMAT_STRING_BASIC_TESTS: list[ExpressionTestCase] = [
         expected="2000\u0000",
         msg="Should return a string of 5 characters for a format literal with an embedded NUL",
     ),
+    ExpressionTestCase(
+        "format_with_middle_nul_field",
+        expression={"$dateToString": {"date": DATE_Y2K, "format": "$f"}},
+        doc={"f": "%Y\u0000%m"},
+        expected="2000\u000001",
+        msg="Should return a string of 7 characters for a format with a NUL between specifiers",
+    ),
+    ExpressionTestCase(
+        "format_with_middle_nul_literal",
+        expression={"$dateToString": {"date": DATE_Y2K, "format": "%Y\u0000%m"}},
+        expected="2000\u000001",
+        msg="Should return a string of 7 characters for a format literal with a NUL between them",
+    ),
 ]
 
 DATETOSTRING_BASIC_TESTS = DATETOSTRING_FORMAT_STRING_BASIC_TESTS

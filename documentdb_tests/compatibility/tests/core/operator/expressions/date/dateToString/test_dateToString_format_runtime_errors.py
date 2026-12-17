@@ -33,6 +33,13 @@ DATETOSTRING_TIMEZONE_VALIDATION_ERRORS_TESTS: list[ExpressionTestCase] = [
         error_code=INVALID_TIMEZONE_ERROR,
         msg="Should reject a timezone with an embedded NUL from a field with error 40485",
     ),
+    ExpressionTestCase(
+        "timezone_with_trailing_nul_field",
+        expression={"$dateToString": {"date": DATE_Y2K, "timezone": "$tz"}},
+        doc={"tz": "UTC\u0000"},
+        error_code=INVALID_TIMEZONE_ERROR,
+        msg="Should reject a timezone with a trailing NUL from a field with error 40485",
+    ),
 ]
 
 # Property [Format String]: the format string is applied as written, including an embedded NUL; a
