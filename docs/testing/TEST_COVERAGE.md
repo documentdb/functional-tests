@@ -539,6 +539,9 @@ For each invalid_type in [string, object, array, ...]:
   - For order-dependent accumulators, tests asserting a specific result must include a preceding `$sort`. Tests without `$sort` are flaky. (e.g. $first)
   - For order-independent accumulators, the result must be the same regardless of input order. Verify this by running the same input twice with different `$sort` directions and asserting identical results.
 
+  **Result Size Limit**:
+  `$topN` and `$bottomN` in `$group` whose result grows past the accumulator memory limit fail with error 146; `allowDiskUse` does not avoid it. In `$setWindowFields`, `$push`, `$topN` and `$bottomN` fail with error 146 past the memory limit, and with error 10334 when the result fits the memory limit but the output document exceeds the 16 MB BSON limit; test both. Build the input from few documents and a large value so the data stays small and the result is large.
+
   **Numeric Accumulators with Non-Numeric or Non-Finite Values**:
   - A numeric accumulator (`$sum`, `$avg`) skips non-numeric values in any position. Test one after each running-total type (long, double, Decimal128) and one before the first number.
   - An accumulator or operator that reduces a list (`$stdDevSamp`, `$stdDevPop`) is tested with NaN and each infinity as the only value and among finite values, in the expression form with several arguments and with an array argument.
@@ -656,6 +659,12 @@ Positional `$` is also tested on a dotted path whose array sits above another ar
 - **Rank operators** ($rank, $denseRank, $documentNumber): no expression input, no numeric precision or non-numeric handling tests. Takes empty object only (`$rank: {}`) — verify non-empty object, field path string, and other non-empty values are rejected with correct error. Core dimension is **tie handling** — no ties, all ties, partial ties at beginning/middle/end, multi-field sortBy tie-breaking. $rank skips positions after ties (1,1,3); $denseRank does not (1,1,2); $documentNumber assigns unique positions regardless (1,2,3).
 
 - **N-parameter operators** ($firstN, $lastN, $topN, $bottomN, $minN, $maxN): test `n`=1, `n`=partition-size, `n`>partition-size (returns all available), `n`=0 (error or empty per spec), invalid `n` (negative, fractional, string, null → error codes). For $top/$topN/$bottom/$bottomN, also test the operator's own `sortBy` and `output` parameters.
+
+- **Constant output expression** (`$topN`, `$bottomN` in `$group` and `$setWindowFields`; `$top`, `$bottom` in `$setWindowFields`): besides field references, test a constant expression (string literal, `{$literal: x}`) for `output`. `$topN`/`$bottomN` return the constant once per document in the frame or group (at most `n`) and `[]` for an empty frame; `$top`/`$bottom` return the constant itself and `null` for an empty frame.
+
+- **Elements leaving a removable frame** (operators updated incrementally for sliding frames: `$push`, `$first`, `$min`, `$max`, `$median`, `$percentile`, `$topN`, `$bottomN`): on a sliding frame such as `[-1, 0]`, test a leaving value that is a normal value, null and missing. Compare with the whole-partition result of the same operator where they must agree.
+
+- **Multi-key `sortBy` in `$topN`/`$bottomN`**: test ties on the leading key resolved by a later key, and `{$meta: "textScore"}` as a sort key (after `$match` with `$text`), in both `$group` and `$setWindowFields`; in `$group` also test ties on every key.
 
 - **Multi-expression operators** ($covariancePop, $covarianceSamp): take two expressions `["$x", "$y"]`. Test null/missing/type-mixing per expression position independently. $covarianceSamp with single element → null (N-1 divisor).
 
