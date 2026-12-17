@@ -153,6 +153,9 @@ Note: Distinguish between fractional doubles (2.5) and whole-number doubles (3.0
 - **Special values**: MinKey, MaxKey combinations
 - **Two's complement asymmetry (single-input operators)**: `INT32_MIN` has no positive int counterpart → must promote to long; `INT64_MIN` has no positive long counterpart → verify overflow/error behavior
 - **Double precision boundaries**: `DOUBLE_NEAR_MAX`, `DOUBLE_MIN_SUBNORMAL`, `DOUBLE_MIN_NEGATIVE_SUBNORMAL`, `DOUBLE_NEAR_MIN`, `DOUBLE_NEGATIVE_ZERO` → use `NUMERIC_DOUBLE` from `test_constants.py`
+- **Infinity in each position and type pairing**: an operator that takes two numbers is tested with infinity as each operand and with each type pairing (double with Decimal128 included), because each pairing can take its own path
+- **Sign quadrants for overflow**: an operator whose overflow check depends on operand signs is tested with both operands negative, only the left negative and only the right negative, and with each operand value the operation treats specially (for multiplication, `-1` and `0`)
+- **Operand order**: a commutative operator with a type-pair dispatch is tested with each type pair in both orders (for example number and Date)
 
 ---
 
@@ -275,6 +278,10 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
 
 **Examples**: `n` of `$firstN`, `$lastN`, `$maxN`, `$minN`.
 
+**Rule 7**: An argument that is a byte offset into a string must be tested with an offset at the start of, inside, and after a multi-byte UTF-8 character, for each offset argument.
+
+**Examples**: start and end of `$indexOfBytes`.
+
 ---
 
 ### 5. Date Arithmetic Coverage
@@ -289,6 +296,7 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
   - Date + NaN (should fail)
   - Date + non-numeric types (should fail)
 - **Overflow**: Date + LONG_MAX (should fail)
+- **Result before the epoch**: a result before 1970 is valid; test it, including the last millisecond before the epoch (-1 ms)
 - **Timezone awareness**: Use `CodecOptions(tz_aware=True, tzinfo=timezone.utc)` to verify timezone-aware datetime decoding, e.g. `datetime(2024, 1, 1, tzinfo=timezone.utc)`
 
 ---
@@ -450,6 +458,7 @@ For each invalid_type in [string, object, array, ...]:
 **Document Handling**:
 - Pass-through stages (`$limit`, `$skip`, `$sort`, `$match`) must preserve all BSON types unchanged, including deprecated types
 - Reshaping stages (`$project`, `$set`, `$unset`, `$addFields`) must be tested with all BSON types as values
+- Projection-mode inference: a projection whose only specification is an operator that does not itself include or exclude (`$slice`, `$meta`, `$elemMatch`) is tested with `_id` absent, `_id: 1` and `_id: 0`, because `_id` decides whether the rest of the document is kept
 - New-document stages (`$count`, `$group`, `$bucket`, `$sortByCount`) must verify output field names and types
 - `_id`-synthesizing stages (`$bucket`, `$bucketAuto`) must verify `_id` in `output`: `$bucket` rejects it; `$bucketAuto` lets an `_id` accumulator override the default `{min, max}` boundary
 
@@ -457,6 +466,7 @@ For each invalid_type in [string, object, array, ...]:
 - Multi-stage interaction tests belong in the parent `stages/` directory, not in individual stage folders. Per `FOLDER_STRUCTURE.md`, interactions between same-level features go in the parent folder (e.g., `stages/test_stages_combination_sort.py`, `stages/test_stages_position_match.py`).
 - Test interactions where ordering affects results or where adjacent stages compose non-obviously (e.g., optimization coalescence, count-modifying vs non-count-modifying intervening stages, additive vs min-taking consecutive stages)
 - Cover common multi-stage usage patterns for the stage under test
+- When an adjacent pair is merged by the optimizer (for example `$lookup` followed by `$unwind`), test each option of the absorbed stage on the merged pair, including the unmatched case with `preserveNullAndEmptyArrays` and the array-index output for it (`null`), and an output path that collides with an existing field
 
 **Out of Scope**:
 - Cross-cutting concerns (views, capped collections, timeseries) belong in their own directories
@@ -529,6 +539,10 @@ For each invalid_type in [string, object, array, ...]:
   - For order-dependent accumulators, tests asserting a specific result must include a preceding `$sort`. Tests without `$sort` are flaky. (e.g. $first)
   - For order-independent accumulators, the result must be the same regardless of input order. Verify this by running the same input twice with different `$sort` directions and asserting identical results.
 
+  **Numeric Accumulators with Non-Numeric or Non-Finite Values**:
+  - A numeric accumulator (`$sum`, `$avg`) skips non-numeric values in any position. Test one after each running-total type (long, double, Decimal128) and one before the first number.
+  - An accumulator or operator that reduces a list (`$stdDevSamp`, `$stdDevPop`) is tested with NaN and each infinity as the only value and among finite values, in the expression form with several arguments and with an array argument.
+
   **Tested in Other Folders** (in scope, but add under a different folder):
   - **Host-stage compatibility** — when adding a new accumulator, add one smoke case for each host stage that supports it (`$group`, `$bucket`, `$bucketAuto`, `$setWindowFields`) under that stage's folder
   (`stages/$stage/`), per the container-features rule (one test per sub-feature, no edge cases). Edge cases that are genuinely accumulator-specific stay in `accumulators/$op/`.
@@ -593,6 +607,8 @@ For each invalid_type in [string, object, array, ...]:
 **Rule**: Containers that accept a query expression (`$pull` condition, `arrayFilters`, positional `$`) test one case per query operator they accept (`$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$exists`, `$type`, `$regex`, `$mod`, `$all`, `$size`, `$or`, `$not`, `$and`, plus implicit-and).
 
 Same shape as §11, applied to a different axis: §11 covers expression operators in pipeline stages; §21 covers query operators in update/find features that take a query expression. Container-specific contracts (rejections, no-ops, shape constraints) live in the container's own test files alongside its other behavior.
+
+Positional `$` is also tested on a dotted path whose array sits above another array (arrays at two or more levels of the path), because the matched element is chosen from the outermost array.
 
 ---
 
