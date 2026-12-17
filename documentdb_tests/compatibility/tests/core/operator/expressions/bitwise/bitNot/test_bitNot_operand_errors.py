@@ -5,8 +5,19 @@ Tests that $bitNot rejects a non-integer operand (14), a wrong argument count (1
 and a non-numeric operand (28765).
 """
 
+from datetime import datetime, timezone
+
 import pytest
-from bson import Decimal128
+from bson import (
+    Binary,
+    Code,
+    Decimal128,
+    MaxKey,
+    MinKey,
+    ObjectId,
+    Regex,
+    Timestamp,
+)
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
@@ -110,10 +121,33 @@ BITNOT_NON_NUMERIC_OPERANDS_ERRORS_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
+# Property [Other BSON Type Operands]: date, ObjectId, binData, regex, timestamp, JavaScript,
+# MinKey and MaxKey operands are rejected.
+BITNOT_OTHER_BSON_TYPE_OPERANDS_ERRORS_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        f"{name}_operand_field",
+        expression={"$bitNot": "$a"},
+        doc={"a": value},
+        error_code=NON_NUMERIC_TYPE_MISMATCH_ERROR,
+        msg=f"Should reject a {name} operand with error 28765",
+    )
+    for name, value in [
+        ("date", datetime(2020, 1, 1, tzinfo=timezone.utc)),
+        ("objectid", ObjectId("000000000000000000000001")),
+        ("bindata", Binary(b"ab")),
+        ("regex", Regex("a")),
+        ("timestamp", Timestamp(1, 1)),
+        ("javascript", Code("x")),
+        ("minkey", MinKey()),
+        ("maxkey", MaxKey()),
+    ]
+]
+
 BITNOT_ERRORS_TESTS = (
     BITNOT_NON_INTEGER_OPERANDS_ERRORS_TESTS
     + BITNOT_ARGUMENT_COUNT_ERRORS_TESTS
     + BITNOT_NON_NUMERIC_OPERANDS_ERRORS_TESTS
+    + BITNOT_OTHER_BSON_TYPE_OPERANDS_ERRORS_TESTS
 )
 
 

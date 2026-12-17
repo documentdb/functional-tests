@@ -4,8 +4,19 @@ $bitAnd errors.
 Tests that $bitAnd rejects a non-integer operand (14).
 """
 
+from datetime import datetime, timezone
+
 import pytest
-from bson import Decimal128
+from bson import (
+    Binary,
+    Code,
+    Decimal128,
+    MaxKey,
+    MinKey,
+    ObjectId,
+    Regex,
+    Timestamp,
+)
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
@@ -84,8 +95,32 @@ BITAND_NON_NUMERIC_OPERANDS_ERRORS_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
+# Property [Other BSON Type Operands]: date, ObjectId, binData, regex, timestamp, JavaScript,
+# MinKey and MaxKey operands are rejected.
+BITAND_OTHER_BSON_TYPE_OPERANDS_ERRORS_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        f"{name}_operand_field",
+        expression={"$bitAnd": ["$a", 1]},
+        doc={"a": value},
+        error_code=TYPE_MISMATCH_ERROR,
+        msg=f"Should reject a {name} operand with error 14",
+    )
+    for name, value in [
+        ("date", datetime(2020, 1, 1, tzinfo=timezone.utc)),
+        ("objectid", ObjectId("000000000000000000000001")),
+        ("bindata", Binary(b"ab")),
+        ("regex", Regex("a")),
+        ("timestamp", Timestamp(1, 1)),
+        ("javascript", Code("x")),
+        ("minkey", MinKey()),
+        ("maxkey", MaxKey()),
+    ]
+]
+
 BITAND_ERRORS_TESTS = (
-    BITAND_NON_INTEGER_OPERANDS_ERRORS_TESTS + BITAND_NON_NUMERIC_OPERANDS_ERRORS_TESTS
+    BITAND_NON_INTEGER_OPERANDS_ERRORS_TESTS
+    + BITAND_NON_NUMERIC_OPERANDS_ERRORS_TESTS
+    + BITAND_OTHER_BSON_TYPE_OPERANDS_ERRORS_TESTS
 )
 
 
