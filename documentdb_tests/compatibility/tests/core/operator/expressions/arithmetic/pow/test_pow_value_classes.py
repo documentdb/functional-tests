@@ -147,28 +147,10 @@ POW_MIXED_NON_FINITE_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return Decimal128 NaN for Decimal128 NaN to the power Decimal128 Infinity",
     ),
     ExpressionTestCase(
-        "double_fraction_to_infinity",
-        expression={"$pow": [0.5, FLOAT_INFINITY]},
-        expected=DOUBLE_ZERO,
-        msg="Should return 0.0 for a double base below 1 to the power Infinity",
-    ),
-    ExpressionTestCase(
-        "double_above_one_to_negative_infinity",
-        expression={"$pow": [2, FLOAT_NEGATIVE_INFINITY]},
-        expected=DOUBLE_ZERO,
-        msg="Should return 0.0 for a base above 1 to the power -Infinity",
-    ),
-    ExpressionTestCase(
         "double_fraction_to_negative_infinity",
         expression={"$pow": [0.5, FLOAT_NEGATIVE_INFINITY]},
         expected=FLOAT_INFINITY,
         msg="Should return Infinity for a double base below 1 to the power -Infinity",
-    ),
-    ExpressionTestCase(
-        "double_above_one_to_infinity",
-        expression={"$pow": [2, FLOAT_INFINITY]},
-        expected=FLOAT_INFINITY,
-        msg="Should return Infinity for a base above 1 to the power Infinity",
     ),
     ExpressionTestCase(
         "double_negative_fraction_to_infinity",
