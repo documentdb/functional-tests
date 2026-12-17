@@ -469,6 +469,13 @@ INVALID_SORTBY_TYPE_TESTS: list[ExpressionTestCase] = [
         msg="sortBy string should error",
     ),
     ExpressionTestCase(
+        id="sortby_dollar_field_path",
+        expression={"$sortArray": {"input": "$arr", "sortBy": "$a"}},
+        doc={"arr": [1, 2]},
+        error_code=SORT_ARRAY_INVALID_SORT_TYPE_ERROR,
+        msg="sortBy string with a dollar prefix is parsed as a field path and should error",
+    ),
+    ExpressionTestCase(
         id="sortby_null",
         expression={"$sortArray": {"input": "$arr", "sortBy": None}},
         doc={"arr": [1, 2]},
