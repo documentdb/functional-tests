@@ -14,3 +14,5 @@ class IndexOfBytesTest(BaseTestCase):
     # Named fields would be ambiguous about whether an unset optional
     # should be omitted from the array or passed as None.
     args: list[Any] = None  # type: ignore[assignment]
+    # Document inserted before the call, for cases whose arguments read a stored field.
+    doc: dict[str, Any] | None = None
