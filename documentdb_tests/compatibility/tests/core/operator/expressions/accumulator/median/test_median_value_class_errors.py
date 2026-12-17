@@ -17,8 +17,8 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
 )
 from documentdb_tests.framework.error_codes import (
     BAD_VALUE_ERROR,
+    MEDIAN_ACCUMULATOR_SPEC_NOT_OBJECT_ERROR,
     MISSING_FIELD_ERROR,
-    PERCENTILE_SPEC_NOT_OBJECT_ERROR,
     TYPE_MISMATCH_ERROR,
     UNRECOGNIZED_COMMAND_FIELD_ERROR,
 )
@@ -67,7 +67,7 @@ MEDIAN_OPERAND_VALUE_CLASSES_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "int32_rejected_as_percentile_spec_not_object",
         expression={"$median": 15},
-        error_code=PERCENTILE_SPEC_NOT_OBJECT_ERROR,
+        error_code=MEDIAN_ACCUMULATOR_SPEC_NOT_OBJECT_ERROR,
         msg=(
             "Should reject int32 operands, rejected with percentile spec not object with error "
             "7436201"
@@ -76,7 +76,7 @@ MEDIAN_OPERAND_VALUE_CLASSES_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "string_rejected_as_percentile_spec_not_object",
         expression={"$median": "uryyb"},
-        error_code=PERCENTILE_SPEC_NOT_OBJECT_ERROR,
+        error_code=MEDIAN_ACCUMULATOR_SPEC_NOT_OBJECT_ERROR,
         msg=(
             "Should reject string operands, rejected with percentile spec not object with error "
             "7436201"
@@ -85,7 +85,7 @@ MEDIAN_OPERAND_VALUE_CLASSES_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "int32_and_int32_and_int32_rejected_as_percentile_spec_not_object",
         expression={"$median": [1, 12, 13]},
-        error_code=PERCENTILE_SPEC_NOT_OBJECT_ERROR,
+        error_code=MEDIAN_ACCUMULATOR_SPEC_NOT_OBJECT_ERROR,
         msg=(
             "Should reject int32 and int32 and int32 operands, rejected with percentile spec not "
             "object with error 7436201"
@@ -94,7 +94,7 @@ MEDIAN_OPERAND_VALUE_CLASSES_ERRORS_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
         "boolean_rejected_as_percentile_spec_not_object",
         expression={"$median": True},
-        error_code=PERCENTILE_SPEC_NOT_OBJECT_ERROR,
+        error_code=MEDIAN_ACCUMULATOR_SPEC_NOT_OBJECT_ERROR,
         msg=(
             "Should reject boolean operands, rejected with percentile spec not object with error "
             "7436201"
