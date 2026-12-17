@@ -124,8 +124,9 @@ ALL_TESTS = EMPTY_INPUT_TESTS
 
 
 @pytest.mark.parametrize("test", pytest_params(ALL_TESTS))
-def test_setWindowFields_empty_collection(collection, test):
-    """$setWindowFields over an empty collection returns no documents."""
+def test_setWindowFields_empty_collection(database_client, collection, test):
+    """$setWindowFields over an existing, empty collection returns no documents."""
+    database_client.create_collection(collection.name)
     if test.docs:
         collection.insert_many(test.docs)
     result = execute_command(

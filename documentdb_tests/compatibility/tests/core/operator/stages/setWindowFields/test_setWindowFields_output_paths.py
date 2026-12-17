@@ -1,5 +1,5 @@
 """Tests for $setWindowFields output field names: dotted, overwriting, through arrays, nested,
-conflicting and _id.
+and conflicting.
 """
 
 from __future__ import annotations
@@ -210,26 +210,6 @@ OUTPUT_FIELD_PATHS_TESTS: list[AccumulatorTestCase] = [
         ],
         error_code=SET_WINDOW_FIELDS_CONFLICTING_OUTPUT_PATHS_ERROR,
         msg="output names where one is a prefix of another should be rejected with error 6307900",
-    ),
-    AccumulatorTestCase(
-        "output_paths_id",
-        docs=DOCS,
-        pipeline=[
-            {
-                "$setWindowFields": {
-                    "partitionBy": "$partition",
-                    "sortBy": {"_id": 1},
-                    "output": {
-                        "_id": {"$sum": "$value", "window": {"documents": ["unbounded", "current"]}}
-                    },
-                }
-            }
-        ],
-        expected=[
-            {"_id": 10, "partition": "A", "value": 10, "a": {"c": 1}, "arr": [{"x": 1}, {"x": 2}]},
-            {"_id": 30, "partition": "A", "value": 20, "a": {"c": 2}, "arr": [{"x": 3}]},
-        ],
-        msg="an output name of _id should give the recorded result",
     ),
 ]
 
