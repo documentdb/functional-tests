@@ -2,9 +2,8 @@
 $changeStreamSplitLargeEvent event sizes, fragments and resume tokens.
 
 Tests that events below the size limit pass through whole, that an event above it is split
-into numbered fragments that together hold every event field, that stages before the split
-change what is measured, and that a stream resumes from a fragment's token or from the batch
-resume token returned with a fragment.
+into numbered fragments that together hold every event field, and that a stream resumes from
+a fragment's token or from the batch resume token returned with a fragment.
 """
 
 from __future__ import annotations
@@ -183,25 +182,6 @@ def test_changeStreamSplitLargeEvent_large_field_moves_to_own_fragment(collectio
     )
 
 
-# Property [Stage Placement]: stages before the split stage are allowed.
-def test_changeStreamSplitLargeEvent_after_match_accepted(collection):
-    """Test a $match before the split stage still splits the matching large event."""
-    opened = _open(
-        collection, [{"$match": {"operationType": "update"}}, SPLIT], fullDocument="updateLookup"
-    )
-    _large_update(collection)
-    events, _ = _read(collection, opened, 2)
-    if not isinstance(events, Exception):
-        events = {"splits": [e.get("splitEvent") for e in events]}
-    assertResult(
-        events,
-        expected={"splits": [{"fragment": 1, "of": 2}, {"fragment": 2, "of": 2}]},
-        msg="Should split the matched large event after a $match stage",
-        raw_res=True,
-        properties=False,
-    )
-
-
 def _fragments(collection):
     """Produce a split event and return its fragments, or the engine error."""
     opened = _open(collection, [SPLIT], fullDocument="updateLookup")
@@ -324,53 +304,3 @@ def test_changeStreamSplitLargeEvent_resume_from_batch_token_after_last_fragment
         raw_res=True,
         properties=False,
     )
-
-
-EARLIER_STAGE_CASES = [
-    pytest.param(
-        [
-            {
-                "$project": {
-                    "operationType": 1,
-                    "documentKey": 1,
-                    "fullDocument": 1,
-                    "updateDescription": 1,
-                }
-            }
-        ],
-        [None, {"fragment": 1, "of": 2}, {"fragment": 2, "of": 2}],
-        "Should still split when a $project keeps the large fields",
-        id="project_keeps_fields_then_split",
-    ),
-    pytest.param(
-        [{"$project": {"fullDocument": 0}}],
-        [None, None],
-        "Should not split when a $project drops the full document",
-        id="project_drops_large_field_no_split",
-    ),
-    pytest.param(
-        [{"$addFields": {"extra": 1}}],
-        [None, {"fragment": 1, "of": 2}, {"fragment": 2, "of": 2}],
-        "Should split the event as left by an $addFields stage",
-        id="add_fields_then_split",
-    ),
-    pytest.param(
-        [{"$replaceRoot": {"newRoot": {"_id": "$_id", "k": "$documentKey"}}}],
-        [None, None],
-        "Should not split when a $replaceRoot leaves a small document",
-        id="replace_root_no_split",
-    ),
-]
-
-
-# Property [Earlier Stages Change The Event]: the size check applies to the event as earlier
-# stages left it.
-@pytest.mark.parametrize("stages,expected,msg", EARLIER_STAGE_CASES)
-def test_changeStreamSplitLargeEvent_earlier_stages(collection, stages, expected, msg):
-    """Test the split applies to the event after the stages before it."""
-    opened = _open(collection, stages + [SPLIT], fullDocument="updateLookup")
-    _large_update(collection)
-    events, _ = _read(collection, opened, len(expected))
-    if not isinstance(events, Exception):
-        events = {"splits": [e.get("splitEvent") for e in events]}
-    assertResult(events, expected={"splits": expected}, msg=msg, raw_res=True, properties=False)

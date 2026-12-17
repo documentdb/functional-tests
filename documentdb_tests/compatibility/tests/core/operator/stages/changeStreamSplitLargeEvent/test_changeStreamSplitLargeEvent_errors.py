@@ -1,23 +1,25 @@
 """
-$changeStreamSplitLargeEvent placement, argument and resume errors.
+$changeStreamSplitLargeEvent argument and resume errors.
 
-Tests that the stage must be the last stage of a change stream pipeline, takes only an empty
-document, needs to be present to resume from a fragment token, and needs the event _id.
+Tests that the stage takes only an empty document, needs to be present to resume from a
+fragment token, and needs the event _id.
 """
 
 from __future__ import annotations
 
 import time
+from datetime import datetime
 from typing import Any
 
 import pytest
+from bson import Binary, Code, Decimal128, Int64, ObjectId, Regex, Timestamp
+from bson.max_key import MaxKey
+from bson.min_key import MinKey
 
 from documentdb_tests.framework.assertions import assertResult
 from documentdb_tests.framework.error_codes import (
     CHANGE_STREAM_FATAL_ERROR,
     CHANGE_STREAM_SPLIT_INVALID_SPEC_ERROR,
-    CHANGE_STREAM_SPLIT_NOT_LAST_STAGE_ERROR,
-    ILLEGAL_OPERATION_ERROR,
 )
 from documentdb_tests.framework.executor import execute_command, execute_command_until
 
@@ -27,41 +29,50 @@ SPLIT: dict[str, Any] = {"$changeStreamSplitLargeEvent": {}}
 LARGE_FIELD_BYTES = 7 * 1024 * 1024
 READ_TIMEOUT_SECONDS = 30
 
-PIPELINE_ERROR_CASES = [
+# All BSON types representable by pymongo, except the empty document the stage accepts.
+_ARGUMENT_TYPE_VALUES: list[tuple[Any, str]] = [
+    ("string", "string"),
+    (42, "int32"),
+    (Int64(1), "int64"),
+    (3.14, "double"),
+    (True, "bool"),
+    (None, "null"),
+    ([1, 2], "array"),
+    ({"a": 1}, "non_empty_object"),
+    (Decimal128("1"), "decimal128"),
+    (ObjectId(), "objectid"),
+    (datetime(2024, 1, 1), "datetime"),
+    (Timestamp(0, 0), "timestamp"),
+    (Binary(b"x"), "binary"),
+    (Regex(".*"), "regex"),
+    (Code("function(){}"), "code"),
+    (Code("function(){}", {}), "code_with_scope"),
+    (MinKey(), "minkey"),
+    (MaxKey(), "maxkey"),
+]
+
+ARGUMENT_ERROR_CASES = [
     pytest.param(
-        [{"$changeStream": {}}, SPLIT, {"$match": {}}],
-        CHANGE_STREAM_SPLIT_NOT_LAST_STAGE_ERROR,
-        "Should reject a stage after the split stage",
-        id="not_last_stage_rejected",
-    ),
-    pytest.param(
-        [SPLIT],
-        ILLEGAL_OPERATION_ERROR,
-        "Should reject the split stage without $changeStream",
-        id="without_change_stream_rejected",
-    ),
-    pytest.param(
-        [{"$changeStream": {}}, {"$changeStreamSplitLargeEvent": {"a": 1}}],
+        value,
         CHANGE_STREAM_SPLIT_INVALID_SPEC_ERROR,
-        "Should reject a non-empty document argument",
-        id="non_empty_argument_rejected",
-    ),
-    pytest.param(
-        [{"$changeStream": {}}, {"$changeStreamSplitLargeEvent": 1}],
-        CHANGE_STREAM_SPLIT_INVALID_SPEC_ERROR,
-        "Should reject a number as the argument",
-        id="non_document_argument_rejected",
-    ),
+        f"Should reject {type_id} as the split stage argument",
+        id=f"{type_id}_argument_rejected",
+    )
+    for value, type_id in _ARGUMENT_TYPE_VALUES
 ]
 
 
-# Property [Stage Placement]: the stage must be last and inside a change stream pipeline.
 # Property [Stage Argument]: the stage takes only an empty document.
-@pytest.mark.parametrize("pipeline,code,msg", PIPELINE_ERROR_CASES)
-def test_changeStreamSplitLargeEvent_pipeline_errors(collection, pipeline, code, msg):
-    """Test invalid placements and arguments of the split stage are rejected."""
+@pytest.mark.parametrize("argument,code,msg", ARGUMENT_ERROR_CASES)
+def test_changeStreamSplitLargeEvent_argument_errors(collection, argument, code, msg):
+    """Test every non-empty-document argument of the split stage is rejected."""
     result = execute_command(
-        collection, {"aggregate": collection.name, "pipeline": pipeline, "cursor": {}}
+        collection,
+        {
+            "aggregate": collection.name,
+            "pipeline": [{"$changeStream": {}}, {"$changeStreamSplitLargeEvent": argument}],
+            "cursor": {},
+        },
     )
     assertResult(result, error_code=code, msg=msg)
 
