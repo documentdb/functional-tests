@@ -34,6 +34,27 @@ DATEFROMSTRING_TIMEZONE_OFFSET_FORMS_BASIC_TESTS: list[ExpressionTestCase] = [
         expected=datetime(2020, 1, 31, 5, 30, 0, 0, tzinfo=timezone.utc),
         msg="Should return the date 2020-01-31T05:30:00Z for a -HHMM offset from a field",
     ),
+    ExpressionTestCase(
+        "offset_hh_field",
+        expression={"$dateFromString": {"dateString": "2020-01-31T00:00:00", "timezone": "$tz"}},
+        doc={"tz": "+01"},
+        expected=datetime(2020, 1, 30, 23, 0, 0, 0, tzinfo=timezone.utc),
+        msg="Should return the date 2020-01-30T23:00:00Z for a +HH offset from a field",
+    ),
+    ExpressionTestCase(
+        "offset_negative_hh_field",
+        expression={"$dateFromString": {"dateString": "2020-01-31T00:00:00", "timezone": "$tz"}},
+        doc={"tz": "-05"},
+        expected=datetime(2020, 1, 31, 5, 0, 0, 0, tzinfo=timezone.utc),
+        msg="Should return the date 2020-01-31T05:00:00Z for a -HH offset from a field",
+    ),
+    ExpressionTestCase(
+        "format_with_trailing_nul_field",
+        expression={"$dateFromString": {"dateString": "$s", "format": "$f"}},
+        doc={"s": "2020-01-31", "f": "%Y-%m-%d\u0000"},
+        expected=datetime(2020, 1, 31, 0, 0, 0, 0, tzinfo=timezone.utc),
+        msg="Should return the date 2020-01-31T00:00:00Z for a format with a trailing NUL",
+    ),
 ]
 
 DATEFROMSTRING_BASIC_TESTS = DATEFROMSTRING_TIMEZONE_OFFSET_FORMS_BASIC_TESTS

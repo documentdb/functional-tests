@@ -288,7 +288,7 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
 - the NUL inside the string (`"ab\u0000cd"`), and as its last character
 - the result is whatever the operator does with the string (accepted and kept, or rejected with an error code); assert that exact result, because the string's length and the length up to the first NUL can differ
 
-**Examples**: `format` and `timezone` of `$dateToString`; `timezone` of `$dateAdd`.
+**Examples**: `format` and `timezone` of `$dateToString`; `format` and `timezone` of `$dateFromString`; `timezone` of `$dateAdd` and `$hour`.
 
 ---
 
@@ -306,7 +306,7 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
 - **Overflow**: Date + LONG_MAX (should fail)
 - **Result before the epoch**: a result before 1970 is valid; test it, including the last millisecond before the epoch (-1 ms)
 - **Timezone awareness**: Use `CodecOptions(tz_aware=True, tzinfo=timezone.utc)` to verify timezone-aware datetime decoding, e.g. `datetime(2024, 1, 1, tzinfo=timezone.utc)`
-- **Timezone argument forms**: the accepted and rejected `timezone` string forms (an Olson name, `+HH`, `+HHMM`, `+HH:MM` and the `-` forms; a missing sign, a missing digit, a colon in the wrong place, extra fields, a leading digit or colon, a space or tab) are tested once, as the full matrix on one operator, per section 19. Another operator with a `timezone` argument is tested with a rejected form to show it uses the shared parsing
+- **Timezone argument forms**: the accepted and rejected `timezone` string forms (an Olson name, `+HH`, `+HHMM`, `+HH:MM` and the `-` forms; a missing sign, a missing digit, a colon in the wrong place, extra fields, a leading digit or colon, a space or tab) are tested once, as the full matrix on `$dateFromString`, per section 19. Another operator with a `timezone` argument is tested with a rejected form to show it uses the shared parsing
 
 ---
 

@@ -50,6 +50,20 @@ HOUR_TIMEZONE_VALIDATION_ERRORS_TESTS: list[ExpressionTestCase] = [
         error_code=INVALID_TIMEZONE_ERROR,
         msg="Should reject a timezone that starts with a colon from a field with error 40485",
     ),
+    ExpressionTestCase(
+        "timezone_with_nul_field",
+        expression={"$hour": {"date": DATE_Y2K, "timezone": "$tz"}},
+        doc={"tz": "UTC\u0000x"},
+        error_code=INVALID_TIMEZONE_ERROR,
+        msg="Should reject a timezone with an embedded NUL from a field with error 40485",
+    ),
+    ExpressionTestCase(
+        "timezone_with_trailing_nul_field",
+        expression={"$hour": {"date": DATE_Y2K, "timezone": "$tz"}},
+        doc={"tz": "UTC\u0000"},
+        error_code=INVALID_TIMEZONE_ERROR,
+        msg="Should reject a timezone with a trailing NUL from a field with error 40485",
+    ),
 ]
 
 HOUR_ERRORS_TESTS = HOUR_TIMEZONE_VALIDATION_ERRORS_TESTS
