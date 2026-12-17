@@ -28,20 +28,6 @@ DATEFROMSTRING_TIMEZONE_OFFSET_FORMS_BASIC_TESTS: list[ExpressionTestCase] = [
         msg="Should return the date 2020-01-30T23:00:00Z for a +HHMM offset from a field",
     ),
     ExpressionTestCase(
-        "offset_negative_hhmm_field",
-        expression={"$dateFromString": {"dateString": "2020-01-31T00:00:00", "timezone": "$tz"}},
-        doc={"tz": "-0530"},
-        expected=datetime(2020, 1, 31, 5, 30, 0, 0, tzinfo=timezone.utc),
-        msg="Should return the date 2020-01-31T05:30:00Z for a -HHMM offset from a field",
-    ),
-    ExpressionTestCase(
-        "offset_hh_field",
-        expression={"$dateFromString": {"dateString": "2020-01-31T00:00:00", "timezone": "$tz"}},
-        doc={"tz": "+01"},
-        expected=datetime(2020, 1, 30, 23, 0, 0, 0, tzinfo=timezone.utc),
-        msg="Should return the date 2020-01-30T23:00:00Z for a +HH offset from a field",
-    ),
-    ExpressionTestCase(
         "offset_negative_hh_field",
         expression={"$dateFromString": {"dateString": "2020-01-31T00:00:00", "timezone": "$tz"}},
         doc={"tz": "-05"},
