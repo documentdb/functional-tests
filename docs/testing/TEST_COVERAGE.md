@@ -289,11 +289,11 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
 - **Unknown field**: one extra field next to the valid fields
 - **Each required field missing**, one case per field
 
-**Examples**: `$firstN`, `$lastN`, `$maxN`, `$minN` (`n`, `input`); `$zip`; `$sortArray`.
+**Examples**: `$zip`; `$sortArray`.
 
 **Rule 9**: A string argument that the operator parses as a name must be tested with an embedded NUL (`\x00`) character, and the case must be rejected. This applies only to arguments parsed as names, not to every operator that accepts a field path.
 
-**Examples**: the `as` of `$map` and `$filter`; the `field` of `$setField` and `$unsetField`.
+**Examples**: the `as` of `$map` and `$filter`; the `field` of `$setField` and `$unsetField`; a `$$` variable reference inside `$let`.
 
 ---
 

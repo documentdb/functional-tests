@@ -10,7 +10,7 @@ test_expression_sortArray_core_behavior.py.
 from datetime import datetime, timezone
 
 import pytest
-from bson import Binary, Decimal128, Int64, MaxKey, MinKey, ObjectId, Regex, Timestamp
+from bson import Binary, Code, Decimal128, Int64, MaxKey, MinKey, ObjectId, Regex, Timestamp
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
@@ -140,6 +140,27 @@ STRUCTURE_ERROR_TESTS: list[ExpressionTestCase] = [
         error_code=SORT_ARRAY_NON_OBJECT_ARG_ERROR,
         msg="Null argument should error",
     ),
+] + [
+    ExpressionTestCase(
+        id=f"non_object_arg_{name}",
+        expression={"$sortArray": value},
+        error_code=SORT_ARRAY_NON_OBJECT_ARG_ERROR,
+        msg=f"{name} argument should error",
+    )
+    for name, value in [
+        ("bool", True),
+        ("double", DOUBLE_ONE_AND_HALF),
+        ("int64", Int64(3)),
+        ("decimal128", Decimal128("1")),
+        ("objectid", ObjectId("000000000000000000000001")),
+        ("datetime", datetime(2024, 1, 1, tzinfo=timezone.utc)),
+        ("binary", Binary(b"x", 0)),
+        ("regex", Regex("x")),
+        ("javascript", Code("1")),
+        ("timestamp", Timestamp(1, 1)),
+        ("minkey", MinKey()),
+        ("maxkey", MaxKey()),
+    ]
 ]
 
 
@@ -267,6 +288,13 @@ NOT_ARRAY_ERROR_TESTS: list[ExpressionTestCase] = [
         doc={"arr": Timestamp(0, 0)},
         error_code=SORT_ARRAY_INPUT_NOT_ARRAY_ERROR,
         msg="Should reject timestamp input",
+    ),
+    ExpressionTestCase(
+        id="javascript_input",
+        expression={"$sortArray": {"input": "$arr", "sortBy": 1}},
+        doc={"arr": Code("1")},
+        error_code=SORT_ARRAY_INPUT_NOT_ARRAY_ERROR,
+        msg="Should reject javascript input",
     ),
 ]
 
@@ -496,6 +524,24 @@ INVALID_SORTBY_TYPE_TESTS: list[ExpressionTestCase] = [
         error_code=SORT_ARRAY_INVALID_SORT_TYPE_ERROR,
         msg="sortBy array should error",
     ),
+] + [
+    ExpressionTestCase(
+        id=f"sortby_{name}",
+        expression={"$sortArray": {"input": "$arr", "sortBy": value}},
+        doc={"arr": [1, 2]},
+        error_code=SORT_ARRAY_INVALID_SORT_TYPE_ERROR,
+        msg=f"sortBy {name} should error",
+    )
+    for name, value in [
+        ("objectid", ObjectId("000000000000000000000001")),
+        ("datetime", datetime(2024, 1, 1, tzinfo=timezone.utc)),
+        ("binary", Binary(b"x", 0)),
+        ("regex", Regex("x")),
+        ("javascript", Code("1")),
+        ("timestamp", Timestamp(1, 1)),
+        ("minkey", MinKey()),
+        ("maxkey", MaxKey()),
+    ]
 ]
 
 # Property [Invalid sortBy field-spec value]: within a sortBy document, each

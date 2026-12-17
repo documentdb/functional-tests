@@ -30,6 +30,12 @@ VARIABLE_NAME_TESTS: list[ExpressionTestCase] = [
         msg="A reference to a variable name holding a space should fail with error 9",
     ),
     ExpressionTestCase(
+        "reference_with_null_byte",
+        expression={"$let": {"vars": {"a": 1}, "in": "$$a\x00b"}},
+        error_code=FAILED_TO_PARSE_ERROR,
+        msg="A reference to a variable name holding a null byte should fail with error 9",
+    ),
+    ExpressionTestCase(
         "declared_name_with_space",
         expression={"$let": {"vars": {"a b": 1}, "in": 1}},
         error_code=FAILED_TO_PARSE_ERROR,
