@@ -46,6 +46,7 @@ CONCISE_PARTIAL_INDEX_TESTS: list[LookupTestCase] = [
                     "pipeline": [
                         {"$match": {"amount": {"$gt": 20}, "$expr": {"$lt": ["$amount", "$$lim"]}}},
                         {"$project": {"_id": 1}},
+                        {"$sort": {"_id": 1}},
                     ],
                     "as": "hits",
                 }

@@ -22,6 +22,7 @@ class IndexedExprCase(BaseTestCase):
 
     expr: Any = None
     undefined_op: str | None = None
+    docs: list[dict[str, Any]] | None = None
 
 
 def _undefined_operand_filter(op: str) -> RawBSONDocument:
@@ -119,21 +120,22 @@ LOGICAL_COMBINATION_TESTS: list[IndexedExprCase] = [
     IndexedExprCase(
         "ex_and_one_indexable",
         expr={"$and": [{"$gte": ["$val", 6]}, {"$eq": [{"$type": "$val"}, "int"]}]},
+        docs=DOCS + [{"_id": 6, "val": 9.5}],
         expected=[{"_id": 2, "val": 11}, {"_id": 5, "val": 8}],
         msg=(
-            "Should return the documents both children keep when only one compares "
-            "a field with a constant"
+            "Should return the documents both children keep, so the non-indexable child "
+            "excludes the double"
         ),
     ),
 ]
 
-# Property [BSON Type Distinction]: an undefined or removed operand compares as missing.
+# Property [BSON Type Distinction]: an undefined or removed operand compares like a missing value.
 BSON_TYPE_DISTINCTION_TESTS: list[IndexedExprCase] = [
     IndexedExprCase(
         "ex_undefined_eq",
         undefined_op="$eq",
         expected=[{"_id": 4}],
-        msg="Should compare the field with an undefined constant by BSON order for $eq",
+        msg="Should compare the field with an undefined constant like a missing value for $eq",
     ),
     IndexedExprCase(
         "ex_undefined_gt",
@@ -144,7 +146,7 @@ BSON_TYPE_DISTINCTION_TESTS: list[IndexedExprCase] = [
             {"_id": 3, "val": None},
             {"_id": 5, "val": 8},
         ],
-        msg="Should compare the field with an undefined constant by BSON order for $gt",
+        msg="Should compare the field with an undefined constant like a missing value for $gt",
     ),
     IndexedExprCase(
         "ex_undefined_gte",
@@ -156,25 +158,25 @@ BSON_TYPE_DISTINCTION_TESTS: list[IndexedExprCase] = [
             {"_id": 4},
             {"_id": 5, "val": 8},
         ],
-        msg="Should compare the field with an undefined constant by BSON order for $gte",
+        msg="Should compare the field with an undefined constant like a missing value for $gte",
     ),
     IndexedExprCase(
         "ex_undefined_lt",
         undefined_op="$lt",
         expected=[],
-        msg="Should compare the field with an undefined constant by BSON order for $lt",
+        msg="Should compare the field with an undefined constant like a missing value for $lt",
     ),
     IndexedExprCase(
         "ex_undefined_lte",
         undefined_op="$lte",
         expected=[{"_id": 4}],
-        msg="Should compare the field with an undefined constant by BSON order for $lte",
+        msg="Should compare the field with an undefined constant like a missing value for $lte",
     ),
     IndexedExprCase(
         "ex_remove_eq",
         expr={"$eq": ["$val", "$$REMOVE"]},
         expected=[{"_id": 4}],
-        msg="Should compare the field with a removed value as missing for $eq",
+        msg="Should compare the field with a removed value like a missing value for $eq",
     ),
     IndexedExprCase(
         "ex_remove_gt",
@@ -185,7 +187,7 @@ BSON_TYPE_DISTINCTION_TESTS: list[IndexedExprCase] = [
             {"_id": 3, "val": None},
             {"_id": 5, "val": 8},
         ],
-        msg="Should compare the field with a removed value as missing for $gt",
+        msg="Should compare the field with a removed value like a missing value for $gt",
     ),
     IndexedExprCase(
         "ex_remove_gte",
@@ -197,19 +199,19 @@ BSON_TYPE_DISTINCTION_TESTS: list[IndexedExprCase] = [
             {"_id": 4},
             {"_id": 5, "val": 8},
         ],
-        msg="Should compare the field with a removed value as missing for $gte",
+        msg="Should compare the field with a removed value like a missing value for $gte",
     ),
     IndexedExprCase(
         "ex_remove_lt",
         expr={"$lt": ["$val", "$$REMOVE"]},
         expected=[],
-        msg="Should compare the field with a removed value as missing for $lt",
+        msg="Should compare the field with a removed value like a missing value for $lt",
     ),
     IndexedExprCase(
         "ex_remove_lte",
         expr={"$lte": ["$val", "$$REMOVE"]},
         expected=[{"_id": 4}],
-        msg="Should compare the field with a removed value as missing for $lte",
+        msg="Should compare the field with a removed value like a missing value for $lte",
     ),
 ]
 
@@ -225,7 +227,7 @@ ALL_TESTS = (
 @pytest.mark.parametrize("test_case", pytest_params(ALL_TESTS))
 def test_expr_indexed_comparisons(collection, test_case: IndexedExprCase):
     """Test $expr comparisons on an indexed field."""
-    collection.insert_many(DOCS)
+    collection.insert_many(test_case.docs or DOCS)
     collection.create_index("val")
     query: dict[str, Any] | RawBSONDocument
     if test_case.undefined_op:
