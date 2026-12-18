@@ -19,17 +19,17 @@ from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.lazy_payload import lazy
 from documentdb_tests.framework.parametrize import pytest_params
 
-DOCS_1: list[dict[str, Any]] = lazy(
+SORT_DOCS: list[dict[str, Any]] = lazy(
     lambda: [{"_id": i, "v": (i * 7) % 10, "w": i} for i in range(10)]
 )
 
 # Property [Sort Survives Intervening Stage]: a document-changing stage between $sort and
 # $bucketAuto keeps the sort order for $first, $last, $push and $firstN, including on fields that
 # stage computed.
-SORT_BUCKET_AUTO_TESTS_0: list[StageTestCase] = [
+SORT_BUCKET_AUTO_TESTS_A: list[StageTestCase] = [
     StageTestCase(
         "sort_addFields_first_and_push",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
             {"$sort": {"w": -1}},
             {"$addFields": {"z": {"$multiply": ["$w", 10]}}},
@@ -50,7 +50,7 @@ SORT_BUCKET_AUTO_TESTS_0: list[StageTestCase] = [
     ),
     StageTestCase(
         "sort_project_last",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
             {"$sort": {"w": 1}},
             {"$project": {"v": 1, "q": "$w"}},
@@ -61,7 +61,7 @@ SORT_BUCKET_AUTO_TESTS_0: list[StageTestCase] = [
     ),
     StageTestCase(
         "sort_set_firstN",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
             {"$sort": {"w": -1}},
             {"$set": {"z": {"$add": ["$w", 100]}}},
@@ -81,7 +81,7 @@ SORT_BUCKET_AUTO_TESTS_0: list[StageTestCase] = [
     ),
     StageTestCase(
         "sort_addFields_push_with_count",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
             {"$sort": {"w": 1}},
             {"$addFields": {"z": {"$multiply": ["$w", 2]}}},
@@ -101,14 +101,14 @@ SORT_BUCKET_AUTO_TESTS_0: list[StageTestCase] = [
     ),
     StageTestCase(
         "chained_bucketAuto_after_sort",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
             {"$sort": {"w": 1}},
             {
                 "$bucketAuto": {
                     "groupBy": "$v",
                     "buckets": 4,
-                    "output": {"f": {"$first": "$w"}, "p": {"$push": "$w"}},
+                    "output": {"f": {"$first": "$w"}},
                 }
             },
             {"$bucketAuto": {"groupBy": "$f", "buckets": 2, "output": {"s": {"$sum": "$f"}}}},
@@ -120,10 +120,10 @@ SORT_BUCKET_AUTO_TESTS_0: list[StageTestCase] = [
 
 # Property [Sort Order]: a $sort absorbed into $bucketAuto decides $first, $last, $firstN, $lastN,
 # $push and an _id accumulator.
-SORT_BUCKET_AUTO_TESTS_1: list[StageTestCase] = [
+SORT_BUCKET_AUTO_TESTS_B: list[StageTestCase] = [
     StageTestCase(
         "sort_on_computed_field",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
             {"$addFields": {"z": {"$subtract": [0, "$w"]}}},
             {"$sort": {"z": 1}},
@@ -134,7 +134,7 @@ SORT_BUCKET_AUTO_TESTS_1: list[StageTestCase] = [
     ),
     StageTestCase(
         "sort_first_last_no_intervening_stage",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
             {"$sort": {"w": -1}},
             {
@@ -153,7 +153,7 @@ SORT_BUCKET_AUTO_TESTS_1: list[StageTestCase] = [
     ),
     StageTestCase(
         "sort_firstN_lastN_no_intervening_stage",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
             {"$sort": {"w": 1}},
             {
@@ -175,7 +175,7 @@ SORT_BUCKET_AUTO_TESTS_1: list[StageTestCase] = [
     ),
     StageTestCase(
         "sort_first_as_id_override",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
             {"$sort": {"w": 1}},
             {
@@ -191,7 +191,7 @@ SORT_BUCKET_AUTO_TESTS_1: list[StageTestCase] = [
     ),
     StageTestCase(
         "sort_push_root_no_intervening_stage",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
             {"$sort": {"_id": -1}},
             {
@@ -228,19 +228,31 @@ SORT_BUCKET_AUTO_TESTS_1: list[StageTestCase] = [
     ),
     StageTestCase(
         "sort_on_previous_stage_output",
-        docs=DOCS_1,
+        docs=SORT_DOCS,
         pipeline=[
-            {"$bucketAuto": {"groupBy": "$w", "buckets": 5, "output": {"s": {"$sum": "$v"}}}},
+            {
+                "$bucketAuto": {
+                    "groupBy": "$w",
+                    "buckets": 5,
+                    "output": {"s": {"$sum": "$v"}, "m": {"$min": "$w"}},
+                }
+            },
             {"$sort": {"s": 1}},
-            {"$bucketAuto": {"groupBy": "$s", "buckets": 2, "output": {"f": {"$first": "$s"}}}},
+            {
+                "$bucketAuto": {
+                    "groupBy": {"$literal": 1},
+                    "buckets": 1,
+                    "output": {"f": {"$first": "$m"}, "l": {"$last": "$m"}},
+                }
+            },
         ],
-        expected=[{"_id": {"min": 5, "max": 11}, "f": 5}, {"_id": {"min": 11, "max": 13}, "f": 11}],
+        expected=[{"_id": {"min": 1, "max": 1}, "f": 2, "l": 4}],
         msg="Should order $first by a $sort on a previous $bucketAuto's output",
     ),
 ]
 
 
-SORT_BUCKET_AUTO_TESTS = SORT_BUCKET_AUTO_TESTS_0 + SORT_BUCKET_AUTO_TESTS_1
+SORT_BUCKET_AUTO_TESTS = SORT_BUCKET_AUTO_TESTS_A + SORT_BUCKET_AUTO_TESTS_B
 
 
 @pytest.mark.aggregate

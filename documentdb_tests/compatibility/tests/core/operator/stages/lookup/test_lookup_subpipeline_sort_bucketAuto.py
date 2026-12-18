@@ -23,7 +23,7 @@ FOREIGN_DOCS_1: list[dict[str, Any]] = lazy(
 
 # Property [Sub-pipeline Stages]: a $sort ahead of $bucketAuto inside a $lookup sub-pipeline
 # orders its order-dependent accumulators, which may read the enclosing let variables.
-LOOKUP_SUBPIPELINE_SORT_BUCKET_AUTO_TESTS_0: list[LookupTestCase] = [
+LOOKUP_SUBPIPELINE_SORT_BUCKET_AUTO_TESTS: list[LookupTestCase] = [
     LookupTestCase(
         "subpipeline_sort_bucketAuto_let",
         docs=[{"_id": 1, "x": 5}, {"_id": 2, "x": 7}],
@@ -105,9 +105,6 @@ LOOKUP_SUBPIPELINE_SORT_BUCKET_AUTO_TESTS_0: list[LookupTestCase] = [
         msg="Should keep the sub-pipeline's sort order through a $project into $push",
     ),
 ]
-
-
-LOOKUP_SUBPIPELINE_SORT_BUCKET_AUTO_TESTS = LOOKUP_SUBPIPELINE_SORT_BUCKET_AUTO_TESTS_0
 
 
 @pytest.mark.aggregate

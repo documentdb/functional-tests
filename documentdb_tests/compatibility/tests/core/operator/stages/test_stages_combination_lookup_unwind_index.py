@@ -19,7 +19,7 @@ from documentdb_tests.framework.assertions import assertResult
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 
-FOREIGN_DOCS_1: list[dict[str, Any]] = [
+FOREIGN_DOCS: list[dict[str, Any]] = [
     {"_id": 10, "k": "p", "t": 1},
     {"_id": 11, "k": "p", "t": 1},
     {"_id": 12, "k": "q", "t": 2},
@@ -29,11 +29,11 @@ FOREIGN_DOCS_1: list[dict[str, Any]] = [
 # Property [Array Index Output]: includeArrayIndex after $lookup numbers every document matched
 # through an array local field, a following $project can drop the index, and an empty input yields
 # nothing.
-LOOKUP_UNWIND_INDEX_TESTS_0: list[LookupTestCase] = [
+LOOKUP_UNWIND_INDEX_TESTS: list[LookupTestCase] = [
     LookupTestCase(
         "array_local_field_index",
         docs=[{"_id": 1, "k": ["p", "q"]}],
-        foreign_docs=FOREIGN_DOCS_1,
+        foreign_docs=FOREIGN_DOCS,
         pipeline=[
             {"$lookup": {"from": FOREIGN, "localField": "k", "foreignField": "k", "as": "j"}},
             {"$unwind": {"path": "$j", "includeArrayIndex": "i"}},
@@ -51,7 +51,7 @@ LOOKUP_UNWIND_INDEX_TESTS_0: list[LookupTestCase] = [
             {"_id": 3, "k": "r", "n": "x"},
             {"_id": 4, "n": "x"},
         ],
-        foreign_docs=FOREIGN_DOCS_1,
+        foreign_docs=FOREIGN_DOCS,
         pipeline=[
             {"$lookup": {"from": FOREIGN, "localField": "k", "foreignField": "k", "as": "j"}},
             {"$unwind": {"path": "$j", "includeArrayIndex": "i"}},
@@ -69,7 +69,7 @@ LOOKUP_UNWIND_INDEX_TESTS_0: list[LookupTestCase] = [
     LookupTestCase(
         "empty_local_collection",
         docs=[],
-        foreign_docs=FOREIGN_DOCS_1,
+        foreign_docs=FOREIGN_DOCS,
         pipeline=[
             {"$lookup": {"from": FOREIGN, "localField": "k", "foreignField": "k", "as": "j"}},
             {"$unwind": {"path": "$j", "includeArrayIndex": "i"}},
@@ -78,9 +78,6 @@ LOOKUP_UNWIND_INDEX_TESTS_0: list[LookupTestCase] = [
         msg="Should return no documents for an empty local collection",
     ),
 ]
-
-
-LOOKUP_UNWIND_INDEX_TESTS = LOOKUP_UNWIND_INDEX_TESTS_0
 
 
 @pytest.mark.aggregate
