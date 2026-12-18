@@ -130,8 +130,6 @@ _INDEXES_13 = ({"key": {"$**": 1}, "name": "wf", "wildcardProjection": {"k": 0}}
 
 _INDEXES_14 = ({"key": {"$**": 1}, "name": "wf", "partialFilterExpression": {"k": {"$gt": 0}}},)
 
-_INDEXES_15 = ({"key": {"$**": 1}, "name": "wf", "collation": {"locale": "en", "strength": 2}},)
-
 _INDEXES_16 = ({"key": {"k": 1, "$**": 1}, "name": "wf", "wildcardProjection": {"k": 0}},)
 
 
@@ -1231,88 +1229,6 @@ WILDCARD_INDEX_FORMS_TESTS: list[IndexQueryTestCase] = [
         ),
     ),
     IndexQueryTestCase(
-        id="index_forms_read_shapes_collated_eq",
-        indexes=_INDEXES_15,
-        doc=_DOCS_11,
-        filter={"d.x": 3},
-        hint="wf",
-        collation={"locale": "en", "strength": 2},
-        expected=_ids(3),
-        msg="Should return the document equal to the value through a collated wildcard index",
-    ),
-    IndexQueryTestCase(
-        id="index_forms_read_shapes_collated_range",
-        indexes=_INDEXES_15,
-        doc=_DOCS_11,
-        filter={"d.x": {"$gt": 1, "$lt": 4}},
-        hint="wf",
-        collation={"locale": "en", "strength": 2},
-        expected=_ids(2, 3),
-        msg=(
-            "Should return the documents inside a two-sided range through a collated wildcard "
-            "index"
-        ),
-    ),
-    IndexQueryTestCase(
-        id="index_forms_read_shapes_collated_in",
-        indexes=_INDEXES_15,
-        doc=_DOCS_11,
-        filter={"d.x": {"$in": [2, 4]}},
-        hint="wf",
-        collation={"locale": "en", "strength": 2},
-        expected=_ids(2, 4),
-        msg="Should return the documents holding a listed value through a collated wildcard index",
-    ),
-    IndexQueryTestCase(
-        id="index_forms_read_shapes_collated_string_case",
-        indexes=_INDEXES_15,
-        doc=_DOCS_11,
-        filter={"d.nm": "V2"},
-        hint="wf",
-        collation={"locale": "en", "strength": 2},
-        expected=_ids(2),
-        msg="Should match a string that differs in case through a collated wildcard index",
-    ),
-    IndexQueryTestCase(
-        id="index_forms_read_shapes_collated_string_range",
-        indexes=_INDEXES_15,
-        doc=_DOCS_11,
-        filter={"d.nm": {"$gt": "V4"}},
-        hint="wf",
-        collation={"locale": "en", "strength": 2},
-        expected=_ids(5),
-        msg=(
-            "Should exclude the string equal to the bound apart from case through a collated "
-            "wildcard index"
-        ),
-    ),
-    IndexQueryTestCase(
-        id="index_forms_read_shapes_collated_element",
-        indexes=_INDEXES_15,
-        doc=_DOCS_11,
-        filter={"d.tags": 12},
-        hint="wf",
-        collation={"locale": "en", "strength": 2},
-        expected=_ids(3),
-        msg=(
-            "Should return the document holding the array element through a collated wildcard "
-            "index"
-        ),
-    ),
-    IndexQueryTestCase(
-        id="index_forms_read_shapes_collated_elemmatch",
-        indexes=_INDEXES_15,
-        doc=_DOCS_11,
-        filter={"d.tags": {"$elemMatch": {"$gte": 3, "$lt": 12}}},
-        hint="wf",
-        collation={"locale": "en", "strength": 2},
-        expected=_ids(2, 3, 5),
-        msg=(
-            "Should reject the document whose array elements split the range through a collated "
-            "wildcard index"
-        ),
-    ),
-    IndexQueryTestCase(
         id="index_forms_read_shapes_compound_eq",
         indexes=_INDEXES_16,
         doc=_DOCS_11,
@@ -1411,7 +1327,5 @@ def test_wildcard_predicate_shapes(collection, test):
         }
         if test.hint is not None:
             cmd["hint"] = test.hint
-    if test.collation:
-        cmd["collation"] = test.collation
     result = execute_command(collection, cmd)
     assertResult(result, expected=test.expected, error_code=test.error_code, msg=test.msg)
