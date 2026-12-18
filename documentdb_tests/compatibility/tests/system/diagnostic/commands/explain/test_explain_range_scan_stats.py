@@ -44,13 +44,13 @@ EXPLAIN_TESTS: list[ExplainStatsTestCase] = [
             {"key": {"b": 1}, "name": "b_1"},
         ),
         doc=UNION_DOCS,
-        filter={"$or": [{"a": {"$lt": 3}}, {"b": {"$ne": 4, "$gte": 35}}]},
+        filter={"$or": [{"a": {"$lt": 3}}, {"b": {"$ne": 36, "$gte": 35}}]},
         verbosity="executionStats",
-        expected={"executionStats.nReturned": Eq(35)},
+        expected={"executionStats.nReturned": Eq(19)},
         msg="Should report the union's result count in executionStats",
     ),
     ExplainStatsTestCase(
-        id="explain_union_type_branch_all_plans",
+        id="explain_union_type_all_plans_nreturned",
         indexes=(
             {"key": {"a": 1}, "name": "a_1"},
             {"key": {"b": 1}, "name": "b_1"},
@@ -97,6 +97,7 @@ EXPLAIN_TESTS: list[ExplainStatsTestCase] = [
 @pytest.mark.parametrize("test", pytest_params(EXPLAIN_TESTS))
 def test_explain_split_range_stats(collection, test):
     """Test explain executionStats counts over split index ranges."""
+    # UNION_DOCS holds 600 docs so the planner considers both indexes for the $or.
     collection.insert_many(list(test.doc))
     execute_command(collection, {"createIndexes": collection.name, "indexes": list(test.indexes)})
     cmd = {"explain": find_command(collection, test), "verbosity": test.verbosity}
