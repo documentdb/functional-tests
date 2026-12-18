@@ -2,8 +2,9 @@
 
 Covers the array index each joined document gets for the localField form, the
 pipeline forms with and without let, the localField form with a pipeline, and
-$graphLookup, including unmatched documents kept by preserveNullAndEmptyArrays,
-dotted output paths and an index name that replaces an existing field.
+$graphLookup (run on the foreign collection), including unmatched documents kept by
+preserveNullAndEmptyArrays, dotted output paths and an index name that replaces an
+existing field.
 """
 
 from dataclasses import dataclass, field
@@ -64,15 +65,19 @@ LOOKUP_UNWIND_TESTS: list[LookupUnwindCase] = [
         pipeline=[
             {"$lookup": {"from": FOREIGN, "localField": "r", "foreignField": "r", "as": "j"}},
             {"$unwind": {"path": "$j", "includeArrayIndex": "pos"}},
-            {"$project": {"j": "$j._id", "pos": 1}},
-            {"$sort": {"_id": 1, "pos": 1}},
+            {"$group": {"_id": "$_id", "pos": {"$push": "$pos"}, "j": {"$push": "$j._id"}}},
+            {
+                "$project": {
+                    "pos": {"$sortArray": {"input": "$pos", "sortBy": 1}},
+                    "j": {"$sortArray": {"input": "$j", "sortBy": 1}},
+                }
+            },
+            {"$sort": {"_id": 1}},
         ],
         expected=[
-            {"_id": 1, "pos": Int64(0), "j": 10},
-            {"_id": 1, "pos": Int64(1), "j": 11},
-            {"_id": 2, "pos": Int64(0), "j": 12},
-            {"_id": 4, "pos": Int64(0), "j": 10},
-            {"_id": 4, "pos": Int64(1), "j": 11},
+            {"_id": 1, "pos": [Int64(0), Int64(1)], "j": [10, 11]},
+            {"_id": 2, "pos": [Int64(0)], "j": [12]},
+            {"_id": 4, "pos": [Int64(0), Int64(1)], "j": [10, 11]},
         ],
         msg="Should number each joined document from 0 as a long, per input document",
     ),
@@ -87,16 +92,20 @@ LOOKUP_UNWIND_TESTS: list[LookupUnwindCase] = [
                     "preserveNullAndEmptyArrays": True,
                 }
             },
-            {"$project": {"j": "$j._id", "pos": 1}},
-            {"$sort": {"_id": 1, "pos": 1}},
+            {"$group": {"_id": "$_id", "pos": {"$push": "$pos"}, "j": {"$push": "$j._id"}}},
+            {
+                "$project": {
+                    "pos": {"$sortArray": {"input": "$pos", "sortBy": 1}},
+                    "j": {"$sortArray": {"input": "$j", "sortBy": 1}},
+                }
+            },
+            {"$sort": {"_id": 1}},
         ],
         expected=[
-            {"_id": 1, "pos": Int64(0), "j": 10},
-            {"_id": 1, "pos": Int64(1), "j": 11},
-            {"_id": 2, "pos": Int64(0), "j": 12},
-            {"_id": 3, "pos": None},
-            {"_id": 4, "pos": Int64(0), "j": 10},
-            {"_id": 4, "pos": Int64(1), "j": 11},
+            {"_id": 1, "pos": [Int64(0), Int64(1)], "j": [10, 11]},
+            {"_id": 2, "pos": [Int64(0)], "j": [12]},
+            {"_id": 3, "pos": [None], "j": []},
+            {"_id": 4, "pos": [Int64(0), Int64(1)], "j": [10, 11]},
         ],
         msg="Should keep an unmatched document with a null index and no joined field",
     ),
@@ -118,16 +127,26 @@ LOOKUP_UNWIND_TESTS: list[LookupUnwindCase] = [
                     "preserveNullAndEmptyArrays": True,
                 }
             },
-            {"$project": {"item": "$out.items._id", "meta": 1}},
-            {"$sort": {"_id": 1, "meta.at": 1}},
+            {
+                "$group": {
+                    "_id": "$_id",
+                    "at": {"$push": "$meta.at"},
+                    "item": {"$push": "$out.items._id"},
+                }
+            },
+            {
+                "$project": {
+                    "at": {"$sortArray": {"input": "$at", "sortBy": 1}},
+                    "item": {"$sortArray": {"input": "$item", "sortBy": 1}},
+                }
+            },
+            {"$sort": {"_id": 1}},
         ],
         expected=[
-            {"_id": 1, "meta": {"at": Int64(0)}, "item": 10},
-            {"_id": 1, "meta": {"at": Int64(1)}, "item": 11},
-            {"_id": 2, "meta": {"at": Int64(0)}, "item": 12},
-            {"_id": 3, "meta": {"at": None}},
-            {"_id": 4, "meta": {"at": Int64(0)}, "item": 10},
-            {"_id": 4, "meta": {"at": Int64(1)}, "item": 11},
+            {"_id": 1, "at": [Int64(0), Int64(1)], "item": [10, 11]},
+            {"_id": 2, "at": [Int64(0)], "item": [12]},
+            {"_id": 3, "at": [None], "item": []},
+            {"_id": 4, "at": [Int64(0), Int64(1)], "item": [10, 11]},
         ],
         msg="Should write the index at a dotted path for a dotted output field",
     ),
@@ -137,10 +156,16 @@ LOOKUP_UNWIND_TESTS: list[LookupUnwindCase] = [
             {"$match": {"_id": 4}},
             {"$lookup": {"from": FOREIGN, "localField": "r", "foreignField": "r", "as": "j"}},
             {"$unwind": {"path": "$j", "includeArrayIndex": "pos"}},
-            {"$project": {"j": "$j._id", "pos": 1}},
-            {"$sort": {"pos": 1}},
+            {"$group": {"_id": "$_id", "pos": {"$push": "$pos"}, "j": {"$push": "$j._id"}}},
+            {
+                "$project": {
+                    "pos": {"$sortArray": {"input": "$pos", "sortBy": 1}},
+                    "j": {"$sortArray": {"input": "$j", "sortBy": 1}},
+                }
+            },
+            {"$sort": {"_id": 1}},
         ],
-        expected=[{"_id": 4, "pos": Int64(0), "j": 10}, {"_id": 4, "pos": Int64(1), "j": 11}],
+        expected=[{"_id": 4, "pos": [Int64(0), Int64(1)], "j": [10, 11]}],
         msg="Should replace an existing field of the same name with the index",
     ),
     LookupUnwindCase(
@@ -281,13 +306,16 @@ LOOKUP_UNWIND_TESTS: list[LookupUnwindCase] = [
 def test_stages_combination_lookup_unwind_array_index(database_client, collection, test):
     """Test $unwind includeArrayIndex after $lookup and $graphLookup."""
     foreign = database_client[f"{collection.name}_foreign"]
-    collection.insert_many(_LOCAL)
-    foreign.insert_many(_FOREIGN)
-    target = foreign if test.on_foreign else collection
-    cmd = {
-        "aggregate": target.name,
-        "pipeline": _resolve(test.pipeline, foreign.name),
-        "cursor": {},
-    }
-    result = execute_command(target, cmd)
-    assertSuccess(result, test.expected, msg=test.msg)
+    try:
+        collection.insert_many(_LOCAL)
+        foreign.insert_many(_FOREIGN)
+        target = foreign if test.on_foreign else collection
+        cmd = {
+            "aggregate": target.name,
+            "pipeline": _resolve(test.pipeline, foreign.name),
+            "cursor": {},
+        }
+        result = execute_command(target, cmd)
+        assertSuccess(result, test.expected, msg=test.msg)
+    finally:
+        foreign.drop()
