@@ -1,5 +1,8 @@
 """Tests for find $or arms with negation, $type and $regex on indexed fields, and arms over partial
 indexes.
+
+The $ne, $nin, $type and $regex cases live here rather than in the operator folders because the
+subject is the index plan chosen for each $or arm, not the operator.
 """
 
 from __future__ import annotations
@@ -303,7 +306,7 @@ FIND_OR_ARM_TESTS_0: list[CommandTestCase] = [
         msg="Should return only the documents with a equal to 2 under one $nor",
     ),
     CommandTestCase(
-        "nested_double_nor_with_ne_arm",
+        "nested_two_nor_with_ne_arm",
         docs=DOCS_2,
         indexes=INDEXES_2,
         command={

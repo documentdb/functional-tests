@@ -25,7 +25,7 @@ class CommandTestCase(BaseTestCase):
 
 
 # Property [Partial Index Arms]: a delete whose $or arm is matched only through a partial index's
-# filter deletes every document matching either arm.
+# filter deletes every document matching either arm and leaves the rest.
 DELETE_PARTIAL_INDEX_OR_TESTS_0: list[CommandTestCase] = [
     CommandTestCase(
         "deleteMany_or_arm_only_partial_filter",
@@ -46,8 +46,8 @@ DELETE_PARTIAL_INDEX_OR_TESTS_0: list[CommandTestCase] = [
             ),
         ],
         command={"deletes": [{"q": {"$or": [{"y": 1}, {"x": {"$lt": 1}}]}, "limit": 0}]},
-        expected={"n": 27},
-        msg="Should delete every document matching either arm",
+        expected=[{"_id": i} for i in range(40) if not ((i % 4 and i % 3 == 1) or i % 5 - 2 < 1)],
+        msg="Should leave only the documents matching neither arm",
     ),
 ]
 
@@ -63,12 +63,13 @@ def test_delete_partial_index_or_arms(collection, test_case: CommandTestCase):
         collection.insert_many(materialize(test_case.docs))
     if test_case.indexes:
         collection.create_indexes(test_case.indexes)
-    result = execute_command(collection, {"delete": collection.name, **test_case.command})
+    execute_command(collection, {"delete": collection.name, **test_case.command})
+    result = execute_command(
+        collection, {"find": collection.name, "projection": {"_id": 1}, "sort": {"_id": 1}}
+    )
     assertResult(
         result,
         expected=test_case.expected,
         error_code=test_case.error_code,
-        partial=test_case.error_code is None,
-        properties=False,
         msg=test_case.msg,
     )

@@ -37,7 +37,8 @@ INDEXES_1: list[IndexModel] = [
 ]
 
 # Property [Partial Index Arms]: an update whose $or arm is matched only through a partial index's
-# filter updates every document matching either arm.
+# filter updates every document matching either arm. The second case uses the partial filter
+# itself ($exists) as an arm next to a range arm.
 UPDATE_PARTIAL_INDEX_OR_TESTS_0: list[CommandTestCase] = [
     CommandTestCase(
         "updateMany_or_arm_only_partial_filter",

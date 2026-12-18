@@ -27,6 +27,9 @@ class CommandTestCase(BaseTestCase):
 DOCS_1: list[dict[str, Any]] = lazy(
     lambda: [{"_id": i, "a": i % 997, "b": i % 991, "c": i % 3} for i in range(20000)]
 )
+DOCS_2: list[dict[str, Any]] = lazy(
+    lambda: [{"_id": i, "a": i % 10, "b": i % 7, "c": i % 3} for i in range(20000)]
+)
 INDEXES_1: list[IndexModel] = [IndexModel([("a", ASCENDING)]), IndexModel([("b", ASCENDING)])]
 
 # Property [Index Intersection]: an AND of predicates on two separately indexed fields returns
@@ -49,11 +52,11 @@ FIND_INDEX_INTERSECTION_TESTS_0: list[CommandTestCase] = [
         docs=DOCS_1,
         indexes=INDEXES_1,
         command={
-            "filter": {"a": {"$in": [1, 2, 3]}, "b": 12345 % 991},
+            "filter": {"a": {"$in": [1, 2, 3]}, "b": 2},
             "projection": {"_id": 1},
             "sort": {"_id": 1},
         },
-        expected=[],
+        expected=[{"_id": i} for i in range(20000) if i % 997 in (1, 2, 3) and i % 991 == 2],
         msg="Should return the documents matching the $in and the equality",
     ),
     CommandTestCase(
@@ -61,23 +64,23 @@ FIND_INDEX_INTERSECTION_TESTS_0: list[CommandTestCase] = [
         docs=DOCS_1,
         indexes=INDEXES_1,
         command={
-            "filter": {"a": {"$lt": 5}, "b": {"$gte": 986}},
+            "filter": {"a": {"$lt": 3}, "b": {"$gte": 1}},
             "projection": {"_id": 1},
             "sort": {"_id": 1},
         },
-        expected=[],
+        expected=[{"_id": i} for i in range(20000) if i % 997 < 3 and i % 991 >= 1],
         msg="Should return the documents inside both ranges",
     ),
     CommandTestCase(
         "and_two_equalities_plus_unindexed",
-        docs=DOCS_1,
+        docs=DOCS_2,
         indexes=INDEXES_1,
         command={
-            "filter": {"a": 12345 % 997, "b": 12345 % 991, "c": 12345 % 3},
+            "filter": {"a": 3, "b": 3, "c": 1},
             "projection": {"_id": 1},
             "sort": {"_id": 1},
         },
-        expected=[{"_id": 12345}],
+        expected=[{"_id": i} for i in range(20000) if i % 10 == 3 and i % 7 == 3 and i % 3 == 1],
         msg="Should apply the unindexed predicate after both index predicates",
     ),
     CommandTestCase(
