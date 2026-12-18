@@ -195,17 +195,17 @@ COLLATION_MISMATCH_PARTIAL_INDEX_TESTS: list[CommandTestCase] = [
         "collation_numeric_clause_other_locale",
         indexes=_ix_mixed(),
         docs=_DOCS_MIXED + _FILLER,
-        command=_find({"x": {"$gt": 6}}, hint="ix", collation={"locale": "fr"}),
-        expected=_ids(5),
-        msg="Should return the number above the bound for a query collation that differs from the "
-        "index collation",
+        command=_find({"x": {"$gt": 5, "$lt": 8}}, hint="ix", collation={"locale": "fr"}),
+        expected=_ids(4),
+        msg="Should return the number inside the range for a query collation that differs from "
+        "the index collation",
     ),
     CommandTestCase(
         "collation_in_strings_simple",
         indexes=_ix_mixed(),
         docs=_DOCS_MIXED + _FILLER,
-        command=_find({"x": {"$in": ["n"]}}, collation={"locale": "simple"}),
-        expected=_ids(3),
+        command=_find({"x": {"$in": ["N"]}}, collation={"locale": "simple"}),
+        expected=_ids(2),
         msg="Should return only the exact-case string under the simple collation",
     ),
     CommandTestCase(
