@@ -793,7 +793,22 @@ reference page.
 
 ---
 
-### 24. Index-Served Query Coverage
+### 24. Index Key Order Coverage
+
+**Rule**: An option whose result depends on an index's key order must be tested on a compound index with each key-direction combination, because each key's direction changes which documents the option selects and which inputs it rejects.
+
+**Direction Cases**:
+- All keys ascending, and all keys descending
+- Mixed directions with the first key ascending, and with the first key descending
+- Three keys with a direction change in the middle
+- Bounds that are equal on the first key, so a later key (in its own direction) decides
+- `MinKey` and `MaxKey` on a later key
+
+**Examples**: `min` and `max` of `find`.
+
+---
+
+### 25. Index-Served Query Coverage
 
 **Rule**: A query that an index can serve must return the same documents whatever plan is chosen. Tests assert the returned documents only, never plan stage names, costs or estimates, and run each case with and without `hint` on the index under test.
 
@@ -851,8 +866,9 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Negative zero**: `DOUBLE_NEGATIVE_ZERO` and `DECIMAL128_NEGATIVE_ZERO` behavior (if numeric operator)
 - [ ] **Double precision boundaries**: `DOUBLE_NEAR_MAX`, `DOUBLE_MIN_SUBNORMAL`, `DOUBLE_NEAR_MIN` (if accepts double)
 - [ ] **Change stream event**: emission, non-emission, gating options, event shape, payload fidelity, scope and resumption, collection variants (if change stream event)
+- [ ] **Index key order**: options read in an index's key order tested on each compound key-direction combination (§24)
 - [ ] **Access-path-dependent results**: when a command can be served from an index alone or from the documents and the answers can differ (absent field as null, key order), test the index-served shape (every filter, sort and projection field in one non-multikey index, `_id` excluded) and its fetch counterpart (one field outside the index, or a multikey index); assert returned documents only, never plan stage names; when key order is the difference, compare with an order-sensitive assertion (the default document comparison ignores field order)
-- [ ] **Index-served query shapes**: query operators on a non-leading compound-index field, several comparisons on one field, skewed data distribution; same documents with and without `hint` (§24)
+- [ ] **Index-served query shapes**: query operators on a non-leading compound-index field, several comparisons on one field, skewed data distribution; same documents with and without `hint` (§25)
 
 ---
 
