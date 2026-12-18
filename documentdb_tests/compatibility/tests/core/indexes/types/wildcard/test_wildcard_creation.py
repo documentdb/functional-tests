@@ -162,6 +162,69 @@ COMPOUND_WILDCARD_TESTS: list[IndexTestCase] = [
         indexes=({"key": {"$**": 1, "a": 1}, "name": "cwi_wc_a", "wildcardProjection": {"a": 0}},),
         msg="Compound wildcard (wildcard first) should be created",
     ),
+    IndexTestCase(
+        id="compound_dotted_regular_key_accepted",
+        indexes=({"key": {"a.b": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"a.b": 0}},),
+        msg="Compound wildcard with a dotted regular key excluded by projection should be created",
+    ),
+    IndexTestCase(
+        id="compound_key_above_wildcard_path_accepted",
+        indexes=({"key": {"a": 1, "a.b.$**": 1}, "name": "cwi"},),
+        msg="Compound key that is a parent of the scoped wildcard path should be created",
+    ),
+    IndexTestCase(
+        id="compound_numeric_scoped_prefix_accepted",
+        indexes=({"key": {"a": 1, "a.0.$**": 1}, "name": "cwi"},),
+        msg="Compound key with a numeric segment in the scoped wildcard path should be created",
+    ),
+    IndexTestCase(
+        id="compound_numeric_segment_regular_key_accepted",
+        indexes=(
+            {"key": {"a.0.b": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"a.0.b": 0}},
+        ),
+        msg="Compound wildcard with a numeric segment in the regular key should be created",
+    ),
+    IndexTestCase(
+        id="compound_prefix_scope_other_path_accepted",
+        indexes=({"key": {"b": 1, "a.$**": 1}, "name": "cwi"},),
+        msg="Compound key outside the scoped wildcard path should be created",
+    ),
+    IndexTestCase(
+        id="compound_exclusion_sorted_before_key_accepted",
+        indexes=(
+            {"key": {"c": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"a": 0, "c": 0}},
+        ),
+        msg="Exclusion projection that names the regular key after another path should be created",
+    ),
+    IndexTestCase(
+        id="compound_inclusion_other_field_accepted",
+        indexes=({"key": {"a": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"b": 1}},),
+        msg="Inclusion projection naming another field than the regular key should be created",
+    ),
+    IndexTestCase(
+        id="compound_inclusion_sorted_before_key_accepted",
+        indexes=({"key": {"c": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"a": 1}},),
+        msg="Inclusion projection naming a path sorted before the regular key should be created",
+    ),
+    IndexTestCase(
+        id="compound_id_excluded_with_exclusion_accepted",
+        indexes=(
+            {"key": {"a": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"_id": 0, "a": 0}},
+        ),
+        msg="Exclusion projection that excludes _id and the regular key should be created",
+    ),
+    IndexTestCase(
+        id="compound_id_included_with_inclusion_accepted",
+        indexes=(
+            {"key": {"a": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"_id": 1, "b": 1}},
+        ),
+        msg="Inclusion projection that includes _id and another field should be created",
+    ),
+    IndexTestCase(
+        id="compound_id_only_inclusion_accepted",
+        indexes=({"key": {"a": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"_id": 1}},),
+        msg="Inclusion projection naming only _id should be created",
+    ),
 ]
 
 
