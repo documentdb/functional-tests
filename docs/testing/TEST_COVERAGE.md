@@ -794,6 +794,21 @@ reference page.
 
 ---
 
+### 24. Index Key Order Coverage
+
+**Rule**: An option whose result depends on an index's key order must be tested on a compound index with each key-direction combination, because each key's direction changes which documents the option selects and which inputs it rejects.
+
+**Direction Cases**:
+- All keys ascending, and all keys descending
+- Mixed directions with the first key ascending, and with the first key descending
+- Three keys with a direction change in the middle
+- Bounds that are equal on the first key, so a later key (in its own direction) decides
+- `MinKey` and `MaxKey` on a later key
+
+**Examples**: `min` and `max` of `find`.
+
+---
+
 ## Test Category Checklist
 
 For any DocumentDB feature, ensure coverage of:
@@ -833,6 +848,7 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Negative zero**: `DOUBLE_NEGATIVE_ZERO` and `DECIMAL128_NEGATIVE_ZERO` behavior (if numeric operator)
 - [ ] **Double precision boundaries**: `DOUBLE_NEAR_MAX`, `DOUBLE_MIN_SUBNORMAL`, `DOUBLE_NEAR_MIN` (if accepts double)
 - [ ] **Change stream event**: emission, non-emission, gating options, event shape, payload fidelity, scope and resumption, collection variants (if change stream event)
+- [ ] **Index key order**: options read in an index's key order tested on each compound key-direction combination (§24)
 - [ ] **Access-path-dependent results**: when a command can be served from an index alone or from the documents and the answers can differ (absent field as null, key order), test the index-served shape (every filter, sort and projection field in one non-multikey index, `_id` excluded) and its fetch counterpart (one field outside the index, or a multikey index); assert returned documents only, never plan stage names; when key order is the difference, compare with an order-sensitive assertion (the default document comparison ignores field order)
 - [ ] **Index-choice independence**: when several access paths (indexes, index combinations, or a collection scan) can serve one filter, test once for each way they can be combined that the result equals the collection-scan answer; sort by `_id` or compare as a set, and assert returned documents only, never plan stage names
 
