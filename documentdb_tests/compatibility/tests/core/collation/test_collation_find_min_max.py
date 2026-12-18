@@ -68,7 +68,7 @@ BOUNDS_COMPARE_BY_COLLATION_TESTS: list[CommandTestCase] = [
             "collation": {"locale": "en", "strength": 2},
         },
         error_code=MIN_NOT_BEFORE_MAX_ERROR,
-        msg="Bounds equal under the collation should be rejected with error 51175.",
+        msg="Bounds equal under the collation should be rejected.",
     ),
     CommandTestCase(
         "strength1_equal_bounds",
@@ -82,7 +82,7 @@ BOUNDS_COMPARE_BY_COLLATION_TESTS: list[CommandTestCase] = [
             "collation": {"locale": "en", "strength": 1},
         },
         error_code=MIN_NOT_BEFORE_MAX_ERROR,
-        msg="Bounds differing only by an accent at strength 1 should be rejected with error 51175.",
+        msg="Bounds differing only by an accent at strength 1 should be rejected.",
     ),
     CommandTestCase(
         "case_level",
@@ -93,12 +93,12 @@ BOUNDS_COMPARE_BY_COLLATION_TESTS: list[CommandTestCase] = [
         command=lambda ctx: {
             "find": ctx.collection,
             "hint": {"s": 1},
-            "min": {"s": "apple"},
+            "min": {"s": "Apple"},
             "max": {"s": "banana"},
             "collation": {"locale": "en", "strength": 1, "caseLevel": True},
         },
-        expected=[{"_id": 1, "s": "apple", "n": 1}, {"_id": 2, "s": "Apple", "n": 2}],
-        msg="Bounds under caseLevel should compare case.",
+        expected=[{"_id": 2, "s": "Apple", "n": 2}],
+        msg="A min bound under caseLevel should exclude the lower-case form of the same word.",
     ),
     CommandTestCase(
         "case_insensitive_compound",
@@ -120,20 +120,24 @@ BOUNDS_COMPARE_BY_COLLATION_TESTS: list[CommandTestCase] = [
     ),
     CommandTestCase(
         "case_insensitive_sort",
-        docs=WORDS,
+        docs=[
+            {"_id": 1, "s": "banana", "n": 1},
+            {"_id": 2, "s": "Cherry", "n": 2},
+            {"_id": 3, "s": "apple", "n": 3},
+        ],
         indexes=[IndexModel([("s", 1)], collation={"locale": "en", "strength": 2})],
         command=lambda ctx: {
             "find": ctx.collection,
             "hint": {"s": 1},
-            "min": {"s": "apple"},
-            "max": {"s": "cherry"},
+            "min": {"s": "APPLE"},
+            "max": {"s": "dog"},
             "sort": {"s": -1},
             "collation": {"locale": "en", "strength": 2},
         },
         expected=[
-            {"_id": 3, "s": "banana", "n": 3},
-            {"_id": 2, "s": "Apple", "n": 2},
-            {"_id": 1, "s": "apple", "n": 1},
+            {"_id": 2, "s": "Cherry", "n": 2},
+            {"_id": 1, "s": "banana", "n": 1},
+            {"_id": 3, "s": "apple", "n": 3},
         ],
         msg="A sort under the collation should reorder the bounded documents.",
     ),
@@ -163,10 +167,12 @@ def test_collation_find_min_max(database_client, collection, test):
     """Test find min and max bounds under a collation."""
     collection = test.prepare(database_client, collection)
     ctx = CommandContext.from_collection(collection)
-    result = execute_command(collection, test.build_command(ctx))
+    command = test.build_command(ctx)
+    result = execute_command(collection, command)
     assertResult(
         result,
         expected=test.build_expected(ctx),
         error_code=test.error_code,
         msg=test.msg,
+        ignore_doc_order="sort" not in command,
     )
