@@ -65,7 +65,7 @@ NEGATION_RANGES_TESTS: list[IndexQueryTestCase] = [
             {"_id": 33},
             {"_id": 34},
         ],
-        msg=("Should return every document whose value is not 7, null and missing " "included"),
+        msg=("Should return every document whose value is not 7, null and missing included"),
     ),
     IndexQueryTestCase(
         id="ne_null",
@@ -216,7 +216,7 @@ NEGATION_RANGES_TESTS: list[IndexQueryTestCase] = [
         filter={"v": {"$not": {"$in": [0, 7]}, "$gte": 0}},
         hint="v_1",
         expected=[{"_id": 9}, {"_id": 10}, {"_id": 11}],
-        msg=("Should return the values at or above the bound that are not in the " "list"),
+        msg=("Should return the values at or above the bound that are not in the list"),
     ),
     IndexQueryTestCase(
         id="ne_and_nin_same_field",
@@ -289,7 +289,7 @@ NEGATION_RANGES_TESTS: list[IndexQueryTestCase] = [
             {"_id": 33},
             {"_id": 34},
         ],
-        msg=("Should exclude each listed value of every BSON type, plus null and " "missing"),
+        msg=("Should exclude each listed value of every BSON type, plus null and missing"),
     ),
     IndexQueryTestCase(
         id="nin_equal_numbers_of_each_type",

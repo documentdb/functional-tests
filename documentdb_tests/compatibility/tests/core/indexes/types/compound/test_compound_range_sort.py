@@ -48,7 +48,7 @@ SORT_OVER_TYPE_AND_NEGATION_RANGES_TESTS: list[IndexQueryTestCase] = [
             [22],
             [23],
         ],
-        msg=("Should return the type and not-equal ranges in ascending order of both " "columns"),
+        msg=("Should return the type and not-equal ranges in ascending order of both columns"),
     ),
     IndexQueryTestCase(
         id="compound_ne_lead_type_trail_sort_desc",
@@ -58,7 +58,7 @@ SORT_OVER_TYPE_AND_NEGATION_RANGES_TESTS: list[IndexQueryTestCase] = [
         sort={"p": -1, "q": -1},
         hint="p_1_q_1",
         expected=[[22], [21], [20], [16], [15], [14], [4], [3], [2]],
-        msg=("Should return the not-equal and type ranges in descending order of " "both columns"),
+        msg=("Should return the not-equal and type ranges in descending order of both columns"),
     ),
 ]
 

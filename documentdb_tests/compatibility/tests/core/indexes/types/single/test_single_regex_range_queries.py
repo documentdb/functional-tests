@@ -76,7 +76,7 @@ REGEX_PREFIX_RANGES_TESTS: list[IndexQueryTestCase] = [
         filter={"v": {"$regex": "^c.t"}},
         hint="v_1",
         expected=[{"_id": 14}, {"_id": 15}, {"_id": 29}],
-        msg=("Should return the strings that match the prefix followed by any " "character"),
+        msg=("Should return the strings that match the prefix followed by any character"),
     ),
     IndexQueryTestCase(
         id="regex_prefix_optional_last",
@@ -152,7 +152,7 @@ REGEX_PREFIX_RANGES_TESTS: list[IndexQueryTestCase] = [
         filter={"v": {"$regex": "^é"}},
         hint="v_1",
         expected=[{"_id": 30}, {"_id": 31}],
-        msg=("Should return the strings that start with the multi-byte character " "only"),
+        msg=("Should return the strings that start with the multi-byte character only"),
     ),
     IndexQueryTestCase(
         id="regex_prefix_last_char_del",
@@ -207,11 +207,11 @@ REGEX_OPTIONS_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="regex_option_s",
         indexes=({"key": {"v": 1}, "name": "v_1"},),
-        doc=MIXED_DOCS,
+        doc=MIXED_DOCS + ({"_id": 35, "v": "ca\nt"},),
         filter={"v": {"$regex": "^ca.", "$options": "s"}},
         hint="v_1",
-        expected=[{"_id": 13}, {"_id": 14}],
-        msg="Should let the dot match after the prefix",
+        expected=[{"_id": 13}, {"_id": 14}, {"_id": 35}],
+        msg="Should let the dot match a newline after the prefix",
     ),
 ]
 
@@ -255,7 +255,7 @@ REGEX_WITH_OTHER_PREDICATES_TESTS: list[IndexQueryTestCase] = [
         msg="Should apply the prefix and the not-equal value together",
     ),
     IndexQueryTestCase(
-        id="regex_and_type_same_field",
+        id="regex_and_string_type_same_field",
         indexes=({"key": {"v": 1}, "name": "v_1"},),
         doc=MIXED_DOCS,
         filter={"v": {"$regex": "^ca", "$type": "string"}},

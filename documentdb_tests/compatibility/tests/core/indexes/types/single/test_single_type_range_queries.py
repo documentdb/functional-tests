@@ -67,9 +67,7 @@ TYPE_RANGES_TESTS: list[IndexQueryTestCase] = [
             {"_id": 21},
             {"_id": 22},
         ],
-        msg=(
-            "Should return every number, NaN and infinities included, and arrays " "holding numbers"
-        ),
+        msg=("Should return every number, NaN and infinities included, and arrays holding numbers"),
     ),
     IndexQueryTestCase(
         id="type_double",
@@ -234,18 +232,16 @@ TYPE_RANGES_TESTS: list[IndexQueryTestCase] = [
         msg="Should return the stored code value, not the string",
     ),
     IndexQueryTestCase(
-        id="type_maxkey_and_javascript_alias",
+        id="type_maxkey_and_unmatched_javascript_alias",
         indexes=({"key": {"v": 1}, "name": "v_1"},),
         doc=MIXED_DOCS,
         filter={"v": {"$type": ["maxKey", "javascript"]}},
         hint="v_1",
         expected=[{"_id": 27}],
-        msg=(
-            "Should return the MaxKey document when the list also names a type no " "document has"
-        ),
+        msg=("Should return the MaxKey document when the list also names a type no document has"),
     ),
     IndexQueryTestCase(
-        id="type_string_and_symbol_alias",
+        id="type_string_and_unmatched_symbol_alias",
         indexes=({"key": {"v": 1}, "name": "v_1"},),
         doc=MIXED_DOCS,
         filter={"v": {"$type": ["string", "symbol"]}},
@@ -264,7 +260,7 @@ TYPE_RANGES_TESTS: list[IndexQueryTestCase] = [
             {"_id": 33},
             {"_id": 34},
         ],
-        msg=("Should return the strings when the list also names a type no document " "has"),
+        msg=("Should return the strings when the list also names a type no document has"),
     ),
 ]
 
@@ -313,7 +309,7 @@ UNDEFINED_VALUES_TESTS: list[IndexQueryTestCase] = [
         doc=UNDEFINED_DOCS,
         filter={"$or": [{"v": {"$eq": None}}, {"v": {"$type": "undefined"}}]},
         expected=[{"_id": 1}, {"_id": 2}, {"_id": 3}, {"_id": 4}, {"_id": 5}],
-        msg=("Should return null, missing, undefined and arrays holding null or " "undefined"),
+        msg=("Should return null, missing, undefined and arrays holding null or undefined"),
     ),
     IndexQueryTestCase(
         id="ne_null_with_undefined",

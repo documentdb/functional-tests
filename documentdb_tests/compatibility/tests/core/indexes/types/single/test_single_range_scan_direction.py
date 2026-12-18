@@ -52,7 +52,7 @@ BACKWARD_SCAN_TESTS: list[IndexQueryTestCase] = [
         sort={"v": -1},
         hint="v_1",
         expected=[[10], [9], [5]],
-        msg=("Should return the numbers inside the bounds, not listed, in descending " "order"),
+        msg=("Should return the numbers inside the bounds, not listed, in descending order"),
     ),
     IndexQueryTestCase(
         id="type_list_sort_desc",
@@ -201,7 +201,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         sort={"v": 1},
         hint="v_-1",
         expected=[[4], [5], [6], [9]],
-        msg=("Should return the matching numbers in ascending order from a " "descending index"),
+        msg=("Should return the matching numbers in ascending order from a descending index"),
     ),
     IndexQueryTestCase(
         id="desc_index_ne_sort_desc",
@@ -211,7 +211,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         sort={"v": -1},
         hint="v_-1",
         expected=[[9], [6], [5], [4]],
-        msg=("Should return the matching numbers in descending order from a " "descending index"),
+        msg=("Should return the matching numbers in descending order from a descending index"),
     ),
     IndexQueryTestCase(
         id="desc_index_nin_sort_desc",
@@ -221,7 +221,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         sort={"v": -1},
         hint="v_-1",
         expected=[[10], [9], [5]],
-        msg=("Should return the unlisted numbers in descending order from a " "descending index"),
+        msg=("Should return the unlisted numbers in descending order from a descending index"),
     ),
     IndexQueryTestCase(
         id="desc_index_not_in_sort_asc",
@@ -231,9 +231,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         sort={"v": 1},
         hint="v_-1",
         expected=[[9], [10], [11]],
-        msg=(
-            "Should return the values not in the list in ascending order from a " "descending index"
-        ),
+        msg=("Should return the values not in the list in ascending order from a descending index"),
     ),
     IndexQueryTestCase(
         id="desc_index_type_list_sort_asc",
@@ -243,7 +241,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         sort={"v": 1},
         hint="v_-1",
         expected=[[1], [8], [10], [18], [19]],
-        msg=("Should return the matching types in ascending order from a descending " "index"),
+        msg=("Should return the matching types in ascending order from a descending index"),
     ),
     IndexQueryTestCase(
         id="desc_index_type_list_sort_desc",
@@ -253,7 +251,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         sort={"v": -1},
         hint="v_-1",
         expected=[[19], [18], [10], [8], [1]],
-        msg=("Should return the matching types in descending order from a descending " "index"),
+        msg=("Should return the matching types in descending order from a descending index"),
     ),
     IndexQueryTestCase(
         id="desc_index_type_with_bound_sort_desc",
@@ -276,7 +274,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         sort={"v": 1},
         hint="v_-1",
         expected=[[13], [14]],
-        msg=("Should return the prefixed strings in ascending order from a " "descending index"),
+        msg=("Should return the prefixed strings in ascending order from a descending index"),
     ),
     IndexQueryTestCase(
         id="desc_index_regex_sort_desc",
@@ -286,7 +284,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         sort={"v": -1},
         hint="v_-1",
         expected=[[14], [13], [12]],
-        msg=("Should return the prefixed strings in descending order from a " "descending index"),
+        msg=("Should return the prefixed strings in descending order from a descending index"),
     ),
     IndexQueryTestCase(
         id="desc_index_type_maxkey",
@@ -296,9 +294,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         sort={"v": -1},
         hint="v_-1",
         expected=[[27], [32], [31], [30], [17], [33], [15], [14], [13], [12], [29], [34], [16]],
-        msg=(
-            "Should return MaxKey then the strings in descending order from a " "descending index"
-        ),
+        msg=("Should return MaxKey then the strings in descending order from a descending index"),
     ),
     IndexQueryTestCase(
         id="desc_index_type_list_with_lower_bound_sort_asc",
@@ -308,9 +304,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         sort={"v": 1},
         hint="v_-1",
         expected=[[22], [9], [10], [11]],
-        msg=(
-            "Should return the values above the bound in ascending order from a " "descending index"
-        ),
+        msg=("Should return the values above the bound in ascending order from a descending index"),
     ),
     IndexQueryTestCase(
         id="desc_index_type_list_with_lower_bound_sort_desc",
@@ -332,9 +326,7 @@ DESCENDING_INDEX_TESTS: list[IndexQueryTestCase] = [
         filter={"v": {"$type": ["bool", "number"], "$lt": 1}},
         hint="v_-1",
         expected=[{"_id": 4}, {"_id": 5}, {"_id": 6}],
-        msg=(
-            "Should return the numbers below the bound from a descending index, not " "the booleans"
-        ),
+        msg=("Should return the numbers below the bound from a descending index, not the booleans"),
     ),
 ]
 

@@ -25,7 +25,7 @@ pytestmark = pytest.mark.index
 # Property [Index Union Branches]
 INDEX_UNION_BRANCHES_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
-        id="union_eq_branch_ne_branch",
+        id="union_range_branch_ne_branch",
         indexes=(
             {"key": {"a": 1}, "name": "a_1"},
             {"key": {"b": 1}, "name": "b_1"},
@@ -69,9 +69,7 @@ INDEX_UNION_BRANCHES_TESTS: list[IndexQueryTestCase] = [
             {"_id": 590},
             {"_id": 591},
         ],
-        msg=(
-            "Should return the union of a range branch and a not-equal branch on " "another index"
-        ),
+        msg=("Should return the union of a range branch and a not-equal branch on another index"),
     ),
     IndexQueryTestCase(
         id="union_eq_branch_nin_branch",
@@ -116,7 +114,7 @@ INDEX_UNION_BRANCHES_TESTS: list[IndexQueryTestCase] = [
             {"_id": 590},
             {"_id": 591},
         ],
-        msg=("Should return the union of an equality branch and an exclusion-list " "branch"),
+        msg=("Should return the union of an equality branch and an exclusion-list branch"),
     ),
     IndexQueryTestCase(
         id="union_eq_branch_type_branch",
@@ -158,7 +156,7 @@ INDEX_UNION_BRANCHES_TESTS: list[IndexQueryTestCase] = [
         doc=UNION_DOCS,
         filter={"$or": [{"a": 10}, {"b": {"$type": ["maxKey", "null"]}}]},
         expected=[{"_id": 10}, {"_id": 300}, {"_id": 301}],
-        msg=("Should return the union of an equality branch and a MaxKey or null " "type branch"),
+        msg=("Should return the union of an equality branch and a MaxKey or null type branch"),
     ),
     IndexQueryTestCase(
         id="union_two_negation_branches",
@@ -234,7 +232,7 @@ INDEX_UNION_BRANCHES_TESTS: list[IndexQueryTestCase] = [
             {"_id": 590},
             {"_id": 591},
         ],
-        msg=("Should return the union when the not-equal branch uses a descending " "index"),
+        msg=("Should return the union when the not-equal branch uses a descending index"),
     ),
     IndexQueryTestCase(
         id="union_compound_branch",
@@ -247,7 +245,7 @@ INDEX_UNION_BRANCHES_TESTS: list[IndexQueryTestCase] = [
             "$or": [{"a": 10}, {"b": {"$nin": [33, 34], "$gt": 32}, "a": {"$ne": 35, "$lt": 100}}]
         },
         expected=[{"_id": 10}, {"_id": 36}, {"_id": 72}, {"_id": 73}],
-        msg=("Should return the union when one branch has ranges on two index " "columns"),
+        msg=("Should return the union when one branch has ranges on two index columns"),
     ),
     IndexQueryTestCase(
         id="union_inside_and",

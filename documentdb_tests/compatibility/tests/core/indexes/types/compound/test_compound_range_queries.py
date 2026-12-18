@@ -47,7 +47,7 @@ RANGE_COMBINATIONS_TESTS: list[IndexQueryTestCase] = [
             {"_id": 23},
             {"_id": 24},
         ],
-        msg=("Should apply the type range on the first column and the not-equal on " "the second"),
+        msg=("Should apply the type range on the first column and the not-equal on the second"),
     ),
     IndexQueryTestCase(
         id="compound_ne_lead_ne_trail",
@@ -83,7 +83,7 @@ RANGE_COMBINATIONS_TESTS: list[IndexQueryTestCase] = [
         filter={"p": {"$regex": "^s"}, "q": {"$nin": [0, 2], "$lte": 3}},
         hint="p_1_q_1",
         expected=[{"_id": 25}],
-        msg=("Should apply the prefix on the first column and the exclusion list on " "the second"),
+        msg=("Should apply the prefix on the first column and the exclusion list on the second"),
     ),
     IndexQueryTestCase(
         id="compound_nin_lead_type_trail",
@@ -105,9 +105,7 @@ RANGE_COMBINATIONS_TESTS: list[IndexQueryTestCase] = [
             {"_id": 25},
             {"_id": 26},
         ],
-        msg=(
-            "Should apply the exclusion list on the first column and the type list " "on the second"
-        ),
+        msg=("Should apply the exclusion list on the first column and the type list on the second"),
     ),
     IndexQueryTestCase(
         id="compound_in_lead_ne_trail",
@@ -146,7 +144,7 @@ RANGE_COMBINATIONS_TESTS: list[IndexQueryTestCase] = [
         filter={"p": 1, "q": {"$ne": 1}},
         hint="p_1_q_1",
         expected=[{"_id": 7}, {"_id": 9}, {"_id": 10}, {"_id": 11}, {"_id": 12}],
-        msg=("Should apply the equality on the first column and the not-equal on the " "second"),
+        msg=("Should apply the equality on the first column and the not-equal on the second"),
     ),
     IndexQueryTestCase(
         id="compound_three_columns_eq_ne_ne",
