@@ -1,8 +1,9 @@
 """Tests for set and negation predicates on a non-leading compound index field.
 
-Covers `$in`, `$ne`, `$nin` and `$type` lists on the second field of a compound
-index while the leading field is bounded by a range, by an equality, or not at
-all, with and without a hint on the compound index.
+Covers `$in`, `$ne` and `$nin` on the second field of a compound index while the
+leading field is bounded by a range, by an equality, or not at all, and a `$type`
+list with the leading field bounded by a range, with and without a hint on the
+compound index.
 """
 
 from dataclasses import dataclass, replace

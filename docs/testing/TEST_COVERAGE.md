@@ -798,7 +798,8 @@ reference page.
 **Rule**: A query that an index can serve must return the same documents whatever plan is chosen. Tests assert the returned documents only, never plan stage names, costs or estimates, and run each case with and without `hint` on the index under test.
 
 **Predicate placement on compound indexes**:
-- A query operator that can bound an index scan (equality, `$in`, `$nin`, `$ne`, `$type` with a list of types) is also tested on a non-leading field of a compound index: once with the leading field bounded by a range, once with no predicate on the leading field, and once with an equality on the leading field
+- `$in`, `$nin` and `$ne` are also tested on a non-leading field of a compound index: once with the leading field bounded by a range, once with no predicate on the leading field, and once with an equality on the leading field
+- `$type` with a list of types is also tested on a non-leading field of a compound index with the leading field bounded by a range
 
 **Several comparisons on one field**:
 - Two lower bounds, and two upper bounds, on the same field (the more selective one decides the result)

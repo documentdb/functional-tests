@@ -168,7 +168,7 @@ OR_BRANCH_TESTS: list[BoundShapeCase] = [
     ),
     BoundShapeCase(
         "or_with_nested_or_branch",
-        filter={"$or": [{"v": 3}, {"w": 1, "$or": [{"v": 31}, {"v": 36}]}]},
+        filter={"$or": [{"v": 3}, {"w": 1, "$or": [{"v": 31}, {"v": 32}, {"v": 36}]}]},
         expected=_ids(3, 31, 36),
         msg="Should return the union of an equality branch and a branch holding its own $or",
     ),
