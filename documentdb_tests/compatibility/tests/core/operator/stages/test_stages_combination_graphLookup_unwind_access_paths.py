@@ -27,6 +27,12 @@ _GL_NODES_DOCS: list[dict[str, Any]] = [
     {"_id": 202, "name": "n2", "next": "none"},
 ]
 
+_GL_CHAIN_DOCS: list[dict[str, Any]] = [
+    {"_id": 301, "name": "n1", "next": "n2"},
+    {"_id": 302, "name": "n2", "next": "n3"},
+    {"_id": 303, "name": "n3", "next": "none"},
+]
+
 _GL_LEFT_DOCS: list[dict[str, Any]] = [
     {"_id": 1, "start": "n1"},
     {"_id": 2, "start": "n2"},
@@ -61,7 +67,7 @@ GRAPHLOOKUP_FOLLOWED_BY_UNWIND_OF_ITS_OUTPUT_TESTS: list[LookupTestCase] = [
         msg="Should emit one document per joined document and drop unmatched input",
     ),
     LookupTestCase(
-        "graphLookup_preserve_null_and_empty",
+        "graphLookup_preserve_empty_arrays",
         docs=_GL_LEFT_DOCS,
         foreign_docs=_GL_NODES_DOCS,
         pipeline=[
@@ -109,8 +115,8 @@ GRAPHLOOKUP_FOLLOWED_BY_UNWIND_OF_ITS_OUTPUT_TESTS: list[LookupTestCase] = [
     ),
     LookupTestCase(
         "graphLookup_depth_field",
-        docs=_GL_LEFT_DOCS,
-        foreign_docs=_GL_NODES_DOCS,
+        docs=[{"_id": 1, "start": "n1"}],
+        foreign_docs=_GL_CHAIN_DOCS,
         pipeline=[
             {
                 "$graphLookup": {
@@ -123,21 +129,18 @@ GRAPHLOOKUP_FOLLOWED_BY_UNWIND_OF_ITS_OUTPUT_TESTS: list[LookupTestCase] = [
                 }
             },
             {"$unwind": "$m"},
-            {"$sort": {"_id": 1}},
+            {"$sort": {"m.d": 1}},
         ],
         expected=[
+            {"_id": 1, "start": "n1", "m": {"_id": 301, "name": "n1", "next": "n2", "d": Int64(0)}},
+            {"_id": 1, "start": "n1", "m": {"_id": 302, "name": "n2", "next": "n3", "d": Int64(1)}},
             {
                 "_id": 1,
                 "start": "n1",
-                "m": {"_id": 201, "name": "n1", "next": "none", "d": Int64(0)},
-            },
-            {
-                "_id": 2,
-                "start": "n2",
-                "m": {"_id": 202, "name": "n2", "next": "none", "d": Int64(0)},
+                "m": {"_id": 303, "name": "n3", "next": "none", "d": Int64(2)},
             },
         ],
-        msg="Should keep the depth of each unwound node",
+        msg="Should keep the traversal depth of each unwound node along a chain",
     ),
     LookupTestCase(
         "graphLookup_as_path_collides_with_field",

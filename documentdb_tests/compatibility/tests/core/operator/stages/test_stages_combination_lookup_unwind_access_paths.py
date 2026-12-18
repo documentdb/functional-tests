@@ -46,7 +46,7 @@ LOOKUP_FOLLOWED_BY_UNWIND_OF_ITS_OUTPUT_TESTS: list[LookupTestCase] = [
         msg="Should emit one document per joined document and drop unmatched input",
     ),
     LookupTestCase(
-        "local_foreign_preserve_null_and_empty",
+        "local_foreign_preserve_empty_arrays",
         docs=_LEFT_DOCS,
         foreign_docs=_RIGHT_DOCS,
         pipeline=[
@@ -61,6 +61,27 @@ LOOKUP_FOLLOWED_BY_UNWIND_OF_ITS_OUTPUT_TESTS: list[LookupTestCase] = [
             {"_id": 3, "j": 7},
         ],
         msg="Should keep unmatched input without the output field",
+    ),
+    LookupTestCase(
+        "local_foreign_index_and_preserve",
+        docs=[{"_id": 2, "j": 2}, {"_id": 3, "j": 7}],
+        foreign_docs=_RIGHT_DOCS,
+        pipeline=[
+            {"$lookup": {"from": FOREIGN, "localField": "j", "foreignField": "j", "as": "m"}},
+            {
+                "$unwind": {
+                    "path": "$m",
+                    "includeArrayIndex": "ix",
+                    "preserveNullAndEmptyArrays": True,
+                }
+            },
+            {"$sort": {"_id": 1, "m._id": 1}},
+        ],
+        expected=[
+            {"_id": 2, "j": 2, "m": {"_id": 103, "j": 2, "n": "r"}, "ix": Int64(0)},
+            {"_id": 3, "j": 7, "ix": None},
+        ],
+        msg="Should give a joined document index 0 and unmatched input a null array index",
     ),
     LookupTestCase(
         "uncorrelated_pipeline_plain",
@@ -95,44 +116,6 @@ LOOKUP_FOLLOWED_BY_UNWIND_OF_ITS_OUTPUT_TESTS: list[LookupTestCase] = [
         msg="Should emit one document per joined document with its array index",
     ),
     LookupTestCase(
-        "uncorrelated_pipeline_preserve_null_and_empty",
-        docs=_LEFT_DOCS,
-        foreign_docs=_RIGHT_DOCS,
-        pipeline=[
-            {"$lookup": {"from": FOREIGN, "pipeline": [{"$match": {"n": "r"}}], "as": "m"}},
-            {"$unwind": {"path": "$m", "preserveNullAndEmptyArrays": True}},
-            {"$sort": {"_id": 1, "m._id": 1}},
-        ],
-        expected=[
-            {"_id": 1, "j": 1, "m": {"_id": 103, "j": 2, "n": "r"}},
-            {"_id": 2, "j": 2, "m": {"_id": 103, "j": 2, "n": "r"}},
-            {"_id": 3, "j": 7, "m": {"_id": 103, "j": 2, "n": "r"}},
-        ],
-        msg="Should keep unmatched input without the output field",
-    ),
-    LookupTestCase(
-        "uncorrelated_pipeline_index_and_preserve",
-        docs=_LEFT_DOCS,
-        foreign_docs=_RIGHT_DOCS,
-        pipeline=[
-            {"$lookup": {"from": FOREIGN, "pipeline": [{"$match": {"n": "r"}}], "as": "m"}},
-            {
-                "$unwind": {
-                    "path": "$m",
-                    "includeArrayIndex": "ix",
-                    "preserveNullAndEmptyArrays": True,
-                }
-            },
-            {"$sort": {"_id": 1, "m._id": 1}},
-        ],
-        expected=[
-            {"_id": 1, "j": 1, "m": {"_id": 103, "j": 2, "n": "r"}, "ix": Int64(0)},
-            {"_id": 2, "j": 2, "m": {"_id": 103, "j": 2, "n": "r"}, "ix": Int64(0)},
-            {"_id": 3, "j": 7, "m": {"_id": 103, "j": 2, "n": "r"}, "ix": Int64(0)},
-        ],
-        msg="Should keep unmatched input with a null array index",
-    ),
-    LookupTestCase(
         "correlated_let_plain",
         docs=_LEFT_DOCS,
         foreign_docs=_RIGHT_DOCS,
@@ -156,7 +139,7 @@ LOOKUP_FOLLOWED_BY_UNWIND_OF_ITS_OUTPUT_TESTS: list[LookupTestCase] = [
         msg="Should emit one document per joined document and drop unmatched input",
     ),
     LookupTestCase(
-        "correlated_let_preserve_null_and_empty",
+        "correlated_let_preserve_empty_arrays",
         docs=_LEFT_DOCS,
         foreign_docs=_RIGHT_DOCS,
         pipeline=[
