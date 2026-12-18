@@ -9,6 +9,11 @@ from documentdb_tests.compatibility.tests.core.indexes.commands.utils.index_test
 from documentdb_tests.framework.assertions import assertSuccess
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
+from documentdb_tests.framework.test_constants import (
+    FLOAT_INFINITY,
+    FLOAT_NAN,
+    FLOAT_NEGATIVE_INFINITY,
+)
 
 pytestmark = pytest.mark.index
 
@@ -77,6 +82,50 @@ WILDCARD_PROJECTION_QUERY_TESTS: list[IndexQueryTestCase] = [
         hint="wc_noid",
         expected=[{"_id": 2, "a": 2}],
         msg="Inclusion projection with _id excluded still serves the included field",
+    ),
+    IndexQueryTestCase(
+        id="fractional_value_includes_field",
+        indexes=({"key": {"$**": 1}, "name": "wc_val", "wildcardProjection": {"a": 1.5}},),
+        doc=({"_id": 1, "a": 5, "b": 7}, {"_id": 2, "a": 6, "b": 7}),
+        filter={"a": 6},
+        hint="wc_val",
+        expected=[{"_id": 2, "a": 6, "b": 7}],
+        msg="Projection value that is a double value is an inclusion, so the field is served",
+    ),
+    IndexQueryTestCase(
+        id="nan_value_includes_field",
+        indexes=({"key": {"$**": 1}, "name": "wc_val", "wildcardProjection": {"a": FLOAT_NAN}},),
+        doc=({"_id": 1, "a": 5, "b": 7}, {"_id": 2, "a": 6, "b": 7}),
+        filter={"a": 6},
+        hint="wc_val",
+        expected=[{"_id": 2, "a": 6, "b": 7}],
+        msg="Projection value that is a NaN value is an inclusion, so the field is served",
+    ),
+    IndexQueryTestCase(
+        id="infinity_value_includes_field",
+        indexes=(
+            {"key": {"$**": 1}, "name": "wc_val", "wildcardProjection": {"a": FLOAT_INFINITY}},
+        ),
+        doc=({"_id": 1, "a": 5, "b": 7}, {"_id": 2, "a": 6, "b": 7}),
+        filter={"a": 6},
+        hint="wc_val",
+        expected=[{"_id": 2, "a": 6, "b": 7}],
+        msg="Projection value that is an infinite value is an inclusion, so the field is served",
+    ),
+    IndexQueryTestCase(
+        id="negative_infinity_value_includes_field",
+        indexes=(
+            {
+                "key": {"$**": 1},
+                "name": "wc_val",
+                "wildcardProjection": {"a": FLOAT_NEGATIVE_INFINITY},
+            },
+        ),
+        doc=({"_id": 1, "a": 5, "b": 7}, {"_id": 2, "a": 6, "b": 7}),
+        filter={"a": 6},
+        hint="wc_val",
+        expected=[{"_id": 2, "a": 6, "b": 7}],
+        msg="Negative infinite projection value is an inclusion, so the field is served",
     ),
 ]
 
