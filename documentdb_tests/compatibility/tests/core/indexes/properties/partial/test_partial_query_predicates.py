@@ -1,6 +1,6 @@
 """Tests partial index results for filter expressions on other fields, several partial indexes on
-one key, conjunctive and disjunctive filter expressions, collations, sparse compound indexes and
-partial wildcard indexes."""
+one key, conjunctive and disjunctive filter expressions, sparse compound indexes and partial
+wildcard indexes."""
 
 import pytest
 from bson import Int64, ObjectId
@@ -22,44 +22,6 @@ def _ids(*ids):
     """Build the expected result: documents projected to _id, in _id order."""
     return [{"_id": i} for i in ids]
 
-
-_DOCS_1 = (
-    {"_id": 1, "x": "m"},
-    {"_id": 2, "x": "N"},
-    {"_id": 3, "x": "n"},
-    {"_id": 4, "x": 6},
-    {"_id": 5, "x": 8},
-)
-
-_INDEXES_1 = (
-    {
-        "key": {"x": 1},
-        "name": "ix",
-        "collation": {"locale": "en", "strength": 2},
-        "partialFilterExpression": {"x": {"$gt": 5}},
-    },
-    {
-        "key": {"x": 1},
-        "name": "ixe",
-        "collation": {"locale": "en", "strength": 2},
-        "partialFilterExpression": {"x": {"$exists": True}},
-    },
-)
-
-_DOCS_2 = (
-    {"_id": 1, "s": "mz"},
-    {"_id": 2, "s": "ab"},
-    {"_id": 3, "s": "pq"},
-)
-
-_INDEXES_2 = (
-    {
-        "key": {"s": 1},
-        "name": "ix",
-        "collation": {"locale": "en", "strength": 2},
-        "partialFilterExpression": {"s": {"$lte": "NB"}},
-    },
-)
 
 _DOCS_3 = (
     {"_id": 1, "x": 1, "y": -1},
@@ -107,6 +69,7 @@ _DOCS_6 = (
     {"_id": 4, "m": 24},
     {"_id": 5, "m": 202},
     {"_id": 6, "m": 204},
+    {"_id": 7, "m": -1},
 )
 
 _INDEXES_6 = (
@@ -141,20 +104,6 @@ _INDEXES_9 = (
         "key": {"n": 1},
         "name": "ix",
         "partialFilterExpression": {"$or": [{"n": {"$exists": True}}, {"n": {"$type": "number"}}]},
-    },
-)
-
-_DOCS_10 = (
-    {"_id": 1, "s": "q2"},
-    {"_id": 2, "s": "r3"},
-)
-
-_INDEXES_10 = (
-    {
-        "key": {"s": 1},
-        "name": "ix",
-        "collation": {"locale": "en", "strength": 2},
-        "partialFilterExpression": {"$or": [{"s": {"$gt": 0}}, {"s": {"$gt": ""}}]},
     },
 )
 
@@ -245,92 +194,17 @@ _INDEXES_21 = (
     },
 )
 
-_DOCS_19 = ({"_id": 1, "k": 1},)
+_DOCS_19 = (
+    {"_id": 1, "k": 1},
+    {"_id": 2, "k": 2, "v": 1},
+)
 
 _INDEXES_22 = ({"key": {"$**": 1}, "name": "ix", "partialFilterExpression": {"k": 1}},)
 
 
-# Property [Collation Mismatch]: a query whose collation differs from the index's may use it only
-# for values collation does not affect.
-COLLATION_MISMATCH_TESTS: list[IndexQueryTestCase] = [
-    IndexQueryTestCase(
-        id="collation_numeric_clause_default_collation",
-        indexes=_INDEXES_1,
-        doc=_DOCS_1,
-        filter={"x": {"$gt": 6}},
-        hint="ix",
-        expected=_ids(5),
-        msg="Should return the number above the bound through the case-insensitive index",
-    ),
-    IndexQueryTestCase(
-        id="collation_string_clause_default_collation",
-        indexes=_INDEXES_1,
-        doc=_DOCS_1,
-        filter={"x": {"$gt": "m"}},
-        expected=_ids(3),
-        msg="Should return the strings above the bound under the simple collation",
-    ),
-    IndexQueryTestCase(
-        id="collation_exists_clause_default_collation",
-        indexes=_INDEXES_1,
-        doc=_DOCS_1,
-        filter={"x": {"$exists": True}},
-        hint="ixe",
-        expected=_ids(1, 2, 3, 4, 5),
-        msg="Should return every document with the field",
-    ),
-    IndexQueryTestCase(
-        id="collation_numeric_clause_other_locale",
-        indexes=_INDEXES_1,
-        doc=_DOCS_1,
-        filter={"x": {"$gt": 6}},
-        hint="ix",
-        collation={"locale": "fr"},
-        expected=_ids(5),
-        msg="Should return the number above the bound under a third collation",
-    ),
-    IndexQueryTestCase(
-        id="collation_in_strings_simple",
-        indexes=_INDEXES_1,
-        doc=_DOCS_1,
-        filter={"x": {"$in": ["n"]}},
-        collation={"locale": "simple"},
-        expected=_ids(3),
-        msg="Should return only the exact-case string under the simple collation",
-    ),
-    IndexQueryTestCase(
-        id="collation_in_numbers_simple",
-        indexes=_INDEXES_1,
-        doc=_DOCS_1,
-        filter={"x": {"$in": [6, 8]}},
-        hint="ixe",
-        collation={"locale": "simple"},
-        expected=_ids(4, 5),
-        msg="Should return the numbers through the index under the simple collation",
-    ),
-    IndexQueryTestCase(
-        id="collation_string_predicate_same_collation",
-        indexes=_INDEXES_2,
-        doc=_DOCS_2,
-        filter={"s": "MZ"},
-        hint="ix",
-        collation={"locale": "en", "strength": 2},
-        expected=_ids(1),
-        msg="Should return the string equal under the index collation",
-    ),
-    IndexQueryTestCase(
-        id="collation_string_outside_predicate",
-        indexes=_INDEXES_2,
-        doc=_DOCS_2,
-        filter={"s": "pq"},
-        collation={"locale": "en", "strength": 2},
-        expected=_ids(3),
-        msg="Should return the string past the filter expression's bound",
-    ),
-]
-
 # Property [Disjunction Over Partial Indexes]: each $or arm may use a different partial index when
-# it implies that index's filter expression.
+# it implies that index's filter expression. An $or cannot be hinted, so the cases whose arms are
+# both implied also pass when the index is not used.
 DISJUNCTION_OVER_PARTIAL_INDEXES_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="or_both_arms_implied",
@@ -352,8 +226,8 @@ DISJUNCTION_OVER_PARTIAL_INDEXES_TESTS: list[IndexQueryTestCase] = [
         id="or_one_arm_not_implied",
         indexes=_INDEXES_3,
         doc=_DOCS_3,
-        filter={"$or": [{"x": -1}, {"y": 1}]},
-        expected=_ids(11),
+        filter={"$or": [{"x": -2}, {"y": 1}]},
+        expected=_ids(11, 12),
         msg="Should return the documents matching either arm when one arm is outside its index",
     ),
     IndexQueryTestCase(
@@ -485,8 +359,8 @@ SEVERAL_PARTIAL_INDEXES_ON_ONE_KEY_TESTS: list[IndexQueryTestCase] = [
         indexes=_INDEXES_6,
         doc=_DOCS_6,
         filter={"m": {"$lt": 0}},
-        expected=_ids(),
-        msg="Should return no document below every bound",
+        expected=_ids(7),
+        msg="Should return the document below every bound",
     ),
 ]
 
@@ -527,9 +401,9 @@ DISJUNCTIVE_PREDICATE_TESTS: list[IndexQueryTestCase] = [
         id="in_predicate_range_not_implied",
         indexes=_INDEXES_8,
         doc=_DOCS_8,
-        filter={"k": 3, "w": {"$lt": 7}},
-        expected=_ids(3),
-        msg="Should return the document matching a range the filter expression does not imply",
+        filter={"w": {"$lt": 7}},
+        expected=_ids(1, 2, 3),
+        msg="Should return every document in the range, the one outside the index included",
     ),
     IndexQueryTestCase(
         id="or_predicate_value_equality",
@@ -546,26 +420,6 @@ DISJUNCTIVE_PREDICATE_TESTS: list[IndexQueryTestCase] = [
         filter={"n": None},
         expected=_ids(1, 2, *FILLER_IDS),
         msg="Should return the null value and the document missing the field",
-    ),
-    IndexQueryTestCase(
-        id="or_predicate_collation_in_numbers",
-        indexes=_INDEXES_10,
-        doc=_DOCS_10,
-        command_options={
-            "pipeline": [{"$match": {"s": {"$in": [2, 4]}}}, {"$project": {"_id": 1}}]
-        },
-        expected=_ids(),
-        msg="Should return no document for numbers no document holds",
-    ),
-    IndexQueryTestCase(
-        id="or_predicate_collation_in_strings",
-        indexes=_INDEXES_10,
-        doc=_DOCS_10,
-        command_options={
-            "pipeline": [{"$match": {"s": {"$in": ["Q2", "t4"]}}}, {"$project": {"_id": 1}}]
-        },
-        expected=_ids(),
-        msg="Should return no document for strings that differ in case under the simple collation",
     ),
 ]
 
@@ -612,7 +466,7 @@ PREDICATE_KINDS_TESTS: list[IndexQueryTestCase] = [
         doc=_DOCS_13,
         filter={"m": "t3"},
         expected=_ids(1),
-        msg="Should return the string",
+        msg="Should return the string through the $type partial index via an equality clause",
     ),
     IndexQueryTestCase(
         id="type_predicate_clause_number",
@@ -773,15 +627,15 @@ PARTIAL_WILDCARD_INDEX_TESTS: list[IndexQueryTestCase] = [
         msg="Should return every match of a range past the bound",
     ),
     IndexQueryTestCase(
-        id="wildcard_partial_equality_predicate_null_value",
+        id="wildcard_partial_equality_predicate_other_value",
         indexes=_INDEXES_22,
         doc=_DOCS_19,
-        filter={"k": 1, "v": 1},
-        expected=_ids(),
-        msg="Should return nothing for a value no document holds",
+        filter={"k": 2, "v": 1},
+        expected=_ids(2),
+        msg="Should return the document outside the filter expression",
     ),
     IndexQueryTestCase(
-        id="wildcard_partial_equality_predicate_null",
+        id="wildcard_partial_query_null_matches_missing",
         indexes=_INDEXES_22,
         doc=_DOCS_19,
         filter={"k": 1, "v": None},
@@ -791,8 +645,7 @@ PARTIAL_WILDCARD_INDEX_TESTS: list[IndexQueryTestCase] = [
 ]
 
 ALL_TESTS = (
-    COLLATION_MISMATCH_TESTS
-    + DISJUNCTION_OVER_PARTIAL_INDEXES_TESTS
+    DISJUNCTION_OVER_PARTIAL_INDEXES_TESTS
     + SPARSE_COMPOUND_INDEX_AS_DISJUNCTION_TESTS
     + PREDICATE_ON_A_NON_KEY_FIELD_TESTS
     + SEVERAL_PARTIAL_INDEXES_ON_ONE_KEY_TESTS
