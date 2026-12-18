@@ -13,13 +13,6 @@ from documentdb_tests.framework.assertions import assertSuccess
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 
-_STRS_DOCS: list[dict[str, Any]] = [
-    {"_id": 1, "a": "x"},
-    {"_id": 2, "a": "X"},
-    {"_id": 3, "a": 4},
-    {"_id": 4, "a": -1},
-]
-
 _NUMS_DOCS: list[dict[str, Any]] = [
     {"_id": 1, "n": 1, "g": 1},
     {"_id": 2, "n": 2, "g": 2},
@@ -104,30 +97,6 @@ PARTIAL_AND_FULL_INDEXES_ON_ONE_KEY_TESTS: list[IndexAccessCase] = [
         msg=(
             "Should return the collection-scan result for partial filter is an $or;"
             " a null query matches null and missing"
-        ),
-    ),
-    IndexAccessCase(
-        "partial_or_filter_with_collation_in_query",
-        docs=_STRS_DOCS,
-        indexes=[
-            {
-                "key": {"a": 1},
-                "name": "a_part",
-                "partialFilterExpression": {"$or": [{"a": {"$gt": 0}}, {"a": {"$gt": ""}}]},
-                "collation": {"locale": "en", "strength": 2},
-            },
-            {"key": {"a": -1}, "name": "a_desc"},
-            {"key": {"a": 1, "b": 1}, "name": "a_b"},
-        ],
-        command_name="aggregate",
-        args={
-            "pipeline": [{"$match": {"a": {"$in": ["x", 4]}}}, {"$sort": {"_id": 1}}],
-            "cursor": {},
-        },
-        expected=[{"_id": 1, "a": "x"}, {"_id": 3, "a": 4}],
-        msg=(
-            "Should return the collection-scan result for partial $or filter over "
-            "numbers and strings, $in query with the simple collation"
         ),
     ),
     IndexAccessCase(

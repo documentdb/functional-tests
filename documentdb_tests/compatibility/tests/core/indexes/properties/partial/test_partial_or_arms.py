@@ -62,7 +62,7 @@ PARTIAL_INDEXES_UNDER_OR_TESTS: list[IndexAccessCase] = [
             {"_id": 23, "p": 2, "q": 1, "s": "m"},
         ],
         msg=(
-            "Should return the collection-scan result for each arm implies its "
+            "Should return the collection-scan result when each arm implies its "
             "index's partial filter"
         ),
     ),
@@ -86,7 +86,7 @@ PARTIAL_INDEXES_UNDER_OR_TESTS: list[IndexAccessCase] = [
             {"_id": 23, "p": 2, "q": 1, "s": "m"},
         ],
         msg=(
-            "Should return the collection-scan result for the predicate outside the"
+            "Should return the collection-scan result when the predicate outside the"
             " $or implies the partial filter"
         ),
     ),
@@ -114,7 +114,7 @@ PARTIAL_INDEXES_UNDER_OR_TESTS: list[IndexAccessCase] = [
             {"_id": 24, "p": 0, "q": 0, "s": "k"},
         ],
         msg=(
-            "Should return the collection-scan result for no arm implies a partial "
+            "Should return the collection-scan result when no arm implies a partial "
             "filter (index unusable)"
         ),
     ),
@@ -148,8 +148,8 @@ PARTIAL_INDEXES_UNDER_OR_TESTS: list[IndexAccessCase] = [
             {"_id": 23, "p": 2, "q": 1, "s": "m"},
         ],
         msg=(
-            "Should return the collection-scan result for one arm implies its "
-            "filter, the other does not"
+            "Should return the collection-scan result when one arm implies its "
+            "filter and the other does not"
         ),
     ),
 ]

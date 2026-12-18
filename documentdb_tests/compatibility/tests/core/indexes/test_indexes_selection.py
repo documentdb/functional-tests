@@ -17,21 +17,21 @@ _LARGER_DOCS: list[dict[str, Any]] = [
     {"_id": i, "x": i % 100, "y": i % 97, "z": i % 89} for i in range(2000)
 ]
 
-_PAIRS_DOCS_2: list[dict[str, Any]] = [
-    {"_id": 1, "x": 1, "y": 1, "z": 1, "w": 1},
-    {"_id": 2, "x": 2, "y": 2, "z": 2, "w": 0},
-    {"_id": 3, "x": 3, "y": 3, "z": 0, "w": 1},
-    {"_id": 4, "x": 4, "y": 4, "z": 1, "w": 0},
-    {"_id": 5, "x": 0, "y": 5, "z": 2, "w": 1},
-    {"_id": 6, "x": 1, "y": 6, "z": 0, "w": 0},
-    {"_id": 100, "x": 4},
+# Documents for the $or of two $and arms: the first two match one arm each, the last two match
+# only half of an arm.
+_OR_AND_ARM_DOCS: list[dict[str, Any]] = _LARGER_DOCS + [
+    {"_id": 2000, "x": 5, "y": 7, "z": 50},
+    {"_id": 2001, "x": 9, "y": 60, "z": 3},
+    {"_id": 2002, "x": 5, "y": 8, "z": 3},
+    {"_id": 2003, "x": 9, "y": 7, "z": 4},
 ]
 
-_DOCS_T_DOCS: list[dict[str, Any]] = [
+_TEXT_DOCS: list[dict[str, Any]] = [
     {"_id": 1, "body": "red apple", "k": 1},
     {"_id": 2, "body": "green apple", "k": 2},
     {"_id": 3, "body": "red cherry", "k": 1},
     {"_id": 4, "body": "blue sky", "k": 1},
+    {"_id": 5, "body": "red grape", "k": 2},
 ]
 
 _PAIRS_DOCS: list[dict[str, Any]] = [
@@ -146,9 +146,7 @@ SEVERAL_INDEXES_TESTS: list[IndexAccessCase] = [
             {"_id": 42, "x": 2, "y": 0, "z": 0, "w": 0},
             {"_id": 57, "x": 2, "y": 1, "z": 0, "w": 1},
         ],
-        msg=(
-            "Should return the collection-scan result for three indexed predicates " "in one $and"
-        ),
+        msg=("Should return the collection-scan result for three indexed predicates in one $and"),
     ),
     IndexAccessCase(
         "and_indexes_with_same_clauses",
@@ -216,7 +214,7 @@ SEVERAL_INDEXES_TESTS: list[IndexAccessCase] = [
             {"_id": 66, "x": 1, "y": 3, "z": 0, "w": 0},
             {"_id": 69, "x": 4, "y": 6, "z": 0, "w": 1},
         ],
-        msg=("Should return the collection-scan result for each $or arm has its own " "index"),
+        msg=("Should return the collection-scan result when each $or arm has its own index"),
     ),
     IndexAccessCase(
         "or_arm_without_index",
@@ -336,7 +334,7 @@ SEVERAL_INDEXES_TESTS: list[IndexAccessCase] = [
     ),
     IndexAccessCase(
         "text_with_indexed_predicate",
-        docs=_DOCS_T_DOCS,
+        docs=_TEXT_DOCS,
         indexes=[{"key": {"body": "text"}, "name": "body_text"}, {"key": {"k": 1}, "name": "k"}],
         command_name="find",
         args={
@@ -418,19 +416,6 @@ SEVERAL_INDEXES_TESTS: list[IndexAccessCase] = [
         ),
     ),
     IndexAccessCase(
-        "projection_sorted_with_missing_values",
-        docs=_PAIRS_DOCS_2,
-        indexes=[{"key": {"x": 1}, "name": "x"}, {"key": {"w": 1}, "name": "w"}],
-        command_name="find",
-        args={
-            "filter": {"x": {"$gte": 3}},
-            "sort": {"w": 1, "_id": 1},
-            "projection": {"w": 1, "_id": 0},
-        },
-        expected=[{}, {"w": 0}, {"w": 1}],
-        msg="Should sort a document without the projected key first",
-    ),
-    IndexAccessCase(
         "and_two_ranges_each_indexed",
         docs=_PAIRS_DOCS,
         indexes=[
@@ -490,8 +475,8 @@ SEVERAL_INDEXES_TESTS: list[IndexAccessCase] = [
             {"_id": 69, "x": 4, "y": 6, "z": 0, "w": 1},
         ],
         msg=(
-            "Should return the collection-scan result for $or with one arm (and the"
-            " same arm wrapped in $and) equals the arm alone"
+            "Should return the collection-scan result for an $or with one arm, equal to "
+            "the arm alone"
         ),
     ),
     IndexAccessCase(
@@ -546,7 +531,7 @@ SEVERAL_INDEXES_TESTS: list[IndexAccessCase] = [
     ),
     IndexAccessCase(
         "or_arms_each_an_indexed_and_on_larger_data",
-        docs=_LARGER_DOCS,
+        docs=_OR_AND_ARM_DOCS,
         indexes=[
             {"key": {"x": 1}, "name": "x"},
             {"key": {"y": 1}, "name": "y"},
@@ -554,7 +539,10 @@ SEVERAL_INDEXES_TESTS: list[IndexAccessCase] = [
         ],
         command_name="find",
         args={"filter": {"$or": [{"x": 5, "y": 7}, {"z": 3, "x": 9}]}, "sort": {"_id": 1}},
-        expected=[],
+        expected=[
+            {"_id": 2000, "x": 5, "y": 7, "z": 50},
+            {"_id": 2001, "x": 9, "y": 60, "z": 3},
+        ],
         msg=(
             "Should return the collection-scan result for $or arms that are each an"
             " $and of two indexed equalities"

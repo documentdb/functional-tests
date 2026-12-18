@@ -46,6 +46,7 @@ _GRID_DOCS: list[dict[str, Any]] = [
     {"_id": 22, "a": 2, "b": 1, "c": 2},
     {"_id": 23, "a": 3, "b": 2, "c": 3},
     {"_id": 24, "a": 0, "b": 0, "c": 4},
+    {"_id": 25, "a": 0, "b": 9, "c": 5},
 ]
 
 # Property [Index-choice independence: distinct]: distinct returns the values of a collection
@@ -59,8 +60,8 @@ DISTINCT_TESTS: list[IndexAccessCase] = [
         args={"key": "b", "query": {"a": {"$gt": 0}}},
         expected={"values": [0, 1, 2], "ok": 1.0},
         msg=(
-            "Should return the distinct values of a collection scan for the "
-            "distinct key is not sorted by the index under a range prefix"
+            "Should return the distinct values of a collection scan when the distinct key "
+            "is not sorted by the index under a range prefix"
         ),
     ),
     IndexAccessCase(
@@ -71,8 +72,8 @@ DISTINCT_TESTS: list[IndexAccessCase] = [
         args={"key": "a", "query": {"a": {"$gte": 1}, "c": 2}},
         expected={"values": [1, 2, 3], "ok": 1.0},
         msg=(
-            "Should return the distinct values of a collection scan for a filter "
-            "field outside the index needs the documents"
+            "Should return the distinct values of a collection scan when a filter "
+            "field is outside the index"
         ),
     ),
     IndexAccessCase(
@@ -83,8 +84,8 @@ DISTINCT_TESTS: list[IndexAccessCase] = [
         args={"key": "b", "query": {"a": 2}},
         expected={"values": [0, 1, 2], "ok": 1.0},
         msg=(
-            "Should return the distinct values of a collection scan for equality "
-            "prefix: the index gives the distinct key in order"
+            "Should return the distinct values of a collection scan for an equality "
+            "prefix on the first index key"
         ),
     ),
     IndexAccessCase(

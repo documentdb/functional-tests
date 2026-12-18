@@ -42,7 +42,7 @@ _GEO_DOCS: list[dict[str, Any]] = [
     {"_id": 8, "loc": {"type": "Point", "coordinates": [0.4, DOUBLE_ZERO]}, "t": 2},
 ]
 
-# Property [Index-choice independence: 2dsphere compound index]: geo queries on 2dsphere and 2d
+# Property [Index-choice independence: geo indexes]: geo queries on 2dsphere and 2d
 # indexes return the same documents, nearest first for $near, when other predicates share the
 # index.
 GEO_2DSPHERE_COMPOUND_INDEX_TESTS: list[IndexAccessCase] = [
@@ -117,9 +117,7 @@ GEO_2DSPHERE_COMPOUND_INDEX_TESTS: list[IndexAccessCase] = [
             {"_id": 2, "loc": {"type": "Point", "coordinates": [0.1, DOUBLE_ZERO]}, "t": 2},
             {"_id": 3, "loc": {"type": "Point", "coordinates": [0.15, DOUBLE_ZERO]}, "t": 0},
         ],
-        msg=(
-            "Should return the collection-scan result for $near on a single-key " "2dsphere index"
-        ),
+        msg=("Should return the collection-scan result for $near on a single-key 2dsphere index"),
     ),
     IndexAccessCase(
         "near_single_key_2d",
@@ -189,17 +187,17 @@ GEO_2DSPHERE_COMPOUND_INDEX_TESTS: list[IndexAccessCase] = [
             "filter": {
                 "loc": {
                     "$nearSphere": {
-                        "$geometry": {"type": "Point", "coordinates": [0.2, DOUBLE_ZERO]}
+                        "$geometry": {"type": "Point", "coordinates": [0.17, DOUBLE_ZERO]}
                     }
                 }
             },
             "limit": 4,
         },
         expected=[
-            {"_id": 4, "loc": {"type": "Point", "coordinates": [0.2, DOUBLE_ZERO]}, "t": 1},
             {"_id": 3, "loc": {"type": "Point", "coordinates": [0.15, DOUBLE_ZERO]}, "t": 0},
-            {"_id": 5, "loc": {"type": "Point", "coordinates": [0.25, DOUBLE_ZERO]}, "t": 2},
+            {"_id": 4, "loc": {"type": "Point", "coordinates": [0.2, DOUBLE_ZERO]}, "t": 1},
             {"_id": 2, "loc": {"type": "Point", "coordinates": [0.1, DOUBLE_ZERO]}, "t": 2},
+            {"_id": 5, "loc": {"type": "Point", "coordinates": [0.25, DOUBLE_ZERO]}, "t": 2},
         ],
         msg=(
             "Should return the collection-scan result for $nearSphere on a single-"
@@ -251,9 +249,7 @@ GEO_2DSPHERE_COMPOUND_INDEX_TESTS: list[IndexAccessCase] = [
             {"_id": 3, "loc": {"type": "Point", "coordinates": [0.15, DOUBLE_ZERO]}, "t": 0},
             {"_id": 4, "loc": {"type": "Point", "coordinates": [0.2, DOUBLE_ZERO]}, "t": 1},
         ],
-        msg=(
-            "Should return the collection-scan result for $near and $geoWithin on " "the same field"
-        ),
+        msg=("Should return the collection-scan result for $near and $geoWithin on the same field"),
     ),
     IndexAccessCase(
         "geowithin_with_regex_on_non_geo_key",

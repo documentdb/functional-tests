@@ -467,7 +467,6 @@ For each invalid_type in [string, object, array, ...]:
 - Test interactions where ordering affects results or where adjacent stages compose non-obviously (e.g., optimization coalescence, count-modifying vs non-count-modifying intervening stages, additive vs min-taking consecutive stages)
 - Cover common multi-stage usage patterns for the stage under test
 - When an adjacent pair is merged by the optimizer (for example `$lookup` followed by `$unwind`), test each option of the absorbed stage on the merged pair, including the unmatched case with `preserveNullAndEmptyArrays` and the array-index output for it (`null`), and an output path that collides with an existing field
-- When the absorbed `$unwind` follows a stage whose output array order is unspecified (`$graphLookup`), test `includeArrayIndex` where a single element matches, or check the index values as a set, because a pinned per-document index tests an order the spec leaves open
 
 **Out of Scope**:
 - Cross-cutting concerns (views, capped collections, timeseries) belong in their own directories

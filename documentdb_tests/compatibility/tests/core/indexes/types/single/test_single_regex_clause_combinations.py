@@ -20,6 +20,7 @@ _RX_DOCS: list[dict[str, Any]] = [
     {"_id": 4, "s": "applesauce"},
     {"_id": 5, "s": "grape"},
     {"_id": 6},
+    {"_id": 7, "s": "ample"},
 ]
 
 # Property [Index-choice independence: several clauses on one indexed field]: several predicates
@@ -56,7 +57,7 @@ SEVERAL_CLAUSES_ON_ONE_INDEXED_FIELD_TESTS: list[IndexAccessCase] = [
         ),
     ),
     IndexAccessCase(
-        "type_then_regex_on_indexed_field",
+        "type_string_then_regex_smoke_on_indexed_field",
         docs=_RX_DOCS,
         indexes=[{"key": {"s": 1}, "name": "s"}],
         command_name="find",
