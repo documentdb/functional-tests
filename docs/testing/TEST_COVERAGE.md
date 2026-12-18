@@ -467,6 +467,7 @@ For each invalid_type in [string, object, array, ...]:
 - Test interactions where ordering affects results or where adjacent stages compose non-obviously (e.g., optimization coalescence, count-modifying vs non-count-modifying intervening stages, additive vs min-taking consecutive stages)
 - Cover common multi-stage usage patterns for the stage under test
 - When an adjacent pair is merged by the optimizer (for example `$lookup` followed by `$unwind`), test each option of the absorbed stage on the merged pair, including the unmatched case with `preserveNullAndEmptyArrays` and the array-index output for it (`null`), and an output path that collides with an existing field
+- When a `$match` follows a reshaping stage, test a predicate on a field the stage writes, one on a field it does not write, both mixed under `$or`, `$nor` and `$and`, a predicate on a child path of a written field, and one on a path with a numeric component, because each part may be evaluated on a different side of the stage and the result must not change. For `$unwind`, `$lookup`, `$graphLookup` and `$unionWith`, test a predicate on a written and on an unwritten field
 
 **Out of Scope**:
 - Cross-cutting concerns (views, capped collections, timeseries) belong in their own directories
@@ -513,6 +514,8 @@ For each invalid_type in [string, object, array, ...]:
 
 **Stages with a match expression**:
 - `$match`, `$lookup` subpipeline
+
+**Operand order**: when a filter `$expr` compares an indexed field with a constant, test `$gt`, `$gte`, `$lt` and `$lte` with the constant (and `null`) on the left as well as on the right, because a rewrite into an index bound must flip the operator and the result must not change
 
 ---
 
@@ -848,7 +851,9 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Double precision boundaries**: `DOUBLE_NEAR_MAX`, `DOUBLE_MIN_SUBNORMAL`, `DOUBLE_NEAR_MIN` (if accepts double)
 - [ ] **Change stream event**: emission, non-emission, gating options, event shape, payload fidelity, scope and resumption, collection variants (if change stream event)
 - [ ] **Index key order**: options read in an index's key order tested on each compound key-direction combination (§24)
+- [ ] **Multi-index plans**: when a filter can be answered by combining indexes, test the result with those indexes present: an AND of predicates on two separately indexed fields, an `$or` with an index per arm, an `$or` arm that only a partial index's filter matches, and an `$or` arm with `$ne`, `$nin`, `$type` or `$regex` on an indexed field; assert returned documents only, never plan stage names
 - [ ] **Access-path-dependent results**: when a command can be served from an index alone or from the documents and the answers can differ (absent field as null, key order), test the index-served shape (every filter, sort and projection field in one non-multikey index, `_id` excluded) and its fetch counterpart (one field outside the index, or a multikey index); assert returned documents only, never plan stage names; when key order is the difference, compare with an order-sensitive assertion (the default document comparison ignores field order)
+- [ ] **Index-choice independence**: when several access paths (indexes, index combinations, or a collection scan) can serve one filter, test once for each way they can be combined that the result equals the collection-scan answer; sort by `_id` or compare as a set, and assert returned documents only, never plan stage names
 
 ---
 
