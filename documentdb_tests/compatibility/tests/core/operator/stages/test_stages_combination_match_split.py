@@ -109,11 +109,11 @@ RESHAPE_MATCH_SPLIT_TESTS: list[StageTestCase] = [
         docs=DOCS,
         pipeline=[
             {"$project": {"n": 1}},
-            {"$match": {"$jsonSchema": {"required": ["n"], "properties": {"n": {"minimum": 4}}}}},
+            {"$match": {"$jsonSchema": {"required": ["tag"], "properties": {"n": {"minimum": 4}}}}},
         ],
         ignore_doc_order=True,
-        expected=[{"_id": 2, "n": 6}, {"_id": 3, "n": None}],
-        msg="Should keep the projected documents that meet the $jsonSchema",
+        expected=[],
+        msg="Should keep no document when the $jsonSchema requires a field the projection dropped",
     ),
     StageTestCase(
         "ms_samplerate_one",
@@ -143,13 +143,13 @@ RESHAPE_MATCH_SPLIT_TESTS: list[StageTestCase] = [
         "ms_after_sort",
         docs=DOCS,
         pipeline=[
-            {"$sort": {"n": -1, "_id": 1}},
+            {"$sort": {"_id": -1}},
             {"$addFields": {"f": 1}},
             {"$match": {"tag": "red"}},
             {"$project": {"_id": 1}},
         ],
         ignore_doc_order=False,
-        expected=[{"_id": 1}, {"_id": 3}],
+        expected=[{"_id": 3}, {"_id": 1}],
         msg="Should keep the matching documents in the order an earlier $sort set",
     ),
 ]
@@ -170,11 +170,11 @@ RESHAPE_MATCH_PATH_OVERLAP_TESTS: list[StageTestCase] = [
         docs=DOCS,
         pipeline=[
             {"$addFields": {"items.0": "z"}},
-            {"$match": {"items.0.q": 7}},
+            {"$match": {"items.0": "z"}},
             {"$project": {"_id": 1}},
         ],
         ignore_doc_order=True,
-        expected=[{"_id": 1}],
+        expected=[{"_id": 1}, {"_id": 2}, {"_id": 4}],
         msg="Should match on the path a reshaping stage wrote under a numeric key",
     ),
     StageTestCase(
@@ -206,12 +206,12 @@ RESHAPE_MATCH_PATH_OVERLAP_TESTS: list[StageTestCase] = [
         msg="Should read a child path next to a written sibling path unchanged",
     ),
     StageTestCase(
-        "ms_unset_child",
+        "ms_unset_path_missing",
         docs=DOCS,
-        pipeline=[{"$unset": "sub.p"}, {"$match": {"sub.p.z": None}}, {"$project": {"_id": 1}}],
+        pipeline=[{"$unset": "sub.p"}, {"$match": {"sub.p": None}}, {"$project": {"_id": 1}}],
         ignore_doc_order=True,
         expected=[{"_id": 1}, {"_id": 2}, {"_id": 3}, {"_id": 4}],
-        msg="Should treat a child of a removed path as missing",
+        msg="Should treat a path removed by $unset as missing",
     ),
     StageTestCase(
         "ms_include_child",

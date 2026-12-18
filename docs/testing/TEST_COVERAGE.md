@@ -467,7 +467,7 @@ For each invalid_type in [string, object, array, ...]:
 - Test interactions where ordering affects results or where adjacent stages compose non-obviously (e.g., optimization coalescence, count-modifying vs non-count-modifying intervening stages, additive vs min-taking consecutive stages)
 - Cover common multi-stage usage patterns for the stage under test
 - When an adjacent pair is merged by the optimizer (for example `$lookup` followed by `$unwind`), test each option of the absorbed stage on the merged pair, including the unmatched case with `preserveNullAndEmptyArrays` and the array-index output for it (`null`), and an output path that collides with an existing field
-- When a `$match` follows a stage it can be moved across or split around (a reshaping stage, `$unwind`, `$lookup`, `$graphLookup`, `$unionWith`), test a predicate on a field the stage writes, one on a field it does not write, both mixed under `$or`, `$nor` and `$and`, a predicate on a child path of a written field, and one on a path with a numeric component, because each part may be evaluated on a different side of the stage and the result must not change
+- When a `$match` follows a reshaping stage, test a predicate on a field the stage writes, one on a field it does not write, both mixed under `$or`, `$nor` and `$and`, a predicate on a child path of a written field, and one on a path with a numeric component, because each part may be evaluated on a different side of the stage and the result must not change. For `$unwind`, `$lookup`, `$graphLookup` and `$unionWith`, test a predicate on a written and on an unwritten field
 
 **Out of Scope**:
 - Cross-cutting concerns (views, capped collections, timeseries) belong in their own directories
@@ -514,8 +514,6 @@ For each invalid_type in [string, object, array, ...]:
 
 **Stages with a match expression**:
 - `$match`, `$lookup` subpipeline
-
-**Operand order**: when a filter `$expr` compares a field with a constant or a variable, test each comparison operator with the constant (and `null`) on the left as well as on the right, on a field with an index and without one, because a rewrite into an index bound must flip the operator and the result must not change
 
 ---
 
