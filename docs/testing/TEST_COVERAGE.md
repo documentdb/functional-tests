@@ -515,6 +515,8 @@ For each invalid_type in [string, object, array, ...]:
 **Stages with a match expression**:
 - `$match`, `$lookup` subpipeline
 
+**Operand order**: when a filter `$expr` compares an indexed field with a constant, test `$gt`, `$gte`, `$lt` and `$lte` with the constant (and `null`) on the left as well as on the right, because a rewrite into an index bound must flip the operator and the result must not change
+
 ---
 
 ### 18. Accumulator Coverage
