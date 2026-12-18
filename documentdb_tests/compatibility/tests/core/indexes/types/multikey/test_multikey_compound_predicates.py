@@ -132,7 +132,7 @@ COMPOUND_MULTIKEY_PREDICATE_DROPPING_TESTS: list[IndexQueryTestCase] = [
         doc=_DOCS_1,
         filter={"a.b": 1, "a.c": 1},
         expected=_ids(1, 2, 3),
-        msg="Should return every document where some element matches each predicate",
+        msg="Should return the same documents when the planner may choose any plan",
     ),
     IndexQueryTestCase(
         id="shared_prefix_elemmatch_no_hint",
@@ -140,7 +140,7 @@ COMPOUND_MULTIKEY_PREDICATE_DROPPING_TESTS: list[IndexQueryTestCase] = [
         doc=_DOCS_1,
         filter={"a": {"$elemMatch": {"b": 1, "c": 1}}},
         expected=_ids(2),
-        msg="Should return only documents where one element matches both predicates",
+        msg="Should return the same documents when the planner may choose any plan",
     ),
     IndexQueryTestCase(
         id="shared_prefix_two_ranges",
@@ -239,7 +239,7 @@ NEGATION_ON_MULTIKEY_PATH_TESTS: list[IndexQueryTestCase] = [
         filter={"a": {"$ne": None}},
         hint="ix",
         expected=_ids(1, 2, 3, 5),
-        msg="Should exclude null elements and missing fields",
+        msg="Should exclude null elements and missing fields, as $nin [null] does",
     ),
     IndexQueryTestCase(
         id="nin_null_hint",
@@ -248,7 +248,7 @@ NEGATION_ON_MULTIKEY_PATH_TESTS: list[IndexQueryTestCase] = [
         filter={"a": {"$nin": [None]}},
         hint="ix",
         expected=_ids(1, 2, 3, 5),
-        msg="Should exclude null elements and missing fields",
+        msg="Should exclude null elements and missing fields, as $ne null does",
     ),
     IndexQueryTestCase(
         id="ne_value_no_hint",
