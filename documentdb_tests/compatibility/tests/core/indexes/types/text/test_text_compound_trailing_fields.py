@@ -19,7 +19,10 @@ TEXT_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="trailing_field_exists_true",
         indexes=({"key": {"cat": 1, "body": "text", "mark": 1}, "name": "text_index"},),
-        doc=({"_id": 1, "cat": 4, "body": "quiet harbor"},),
+        doc=(
+            {"_id": 1, "cat": 4, "body": "quiet harbor"},
+            {"_id": 2, "cat": 5, "body": "quiet harbor"},
+        ),
         filter={"cat": 4, "$text": {"$search": "harbor"}, "mark": {"$exists": True}},
         expected=[],
         msg="Should match nothing when the trailing field is required but missing",
@@ -27,7 +30,10 @@ TEXT_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="trailing_field_null",
         indexes=({"key": {"cat": 1, "body": "text", "mark": 1}, "name": "text_index"},),
-        doc=({"_id": 1, "cat": 4, "body": "quiet harbor"},),
+        doc=(
+            {"_id": 1, "cat": 4, "body": "quiet harbor"},
+            {"_id": 2, "cat": 5, "body": "quiet harbor"},
+        ),
         filter={"cat": 4, "$text": {"$search": "harbor"}, "mark": None},
         expected=[{"_id": 1, "cat": 4, "body": "quiet harbor"}],
         msg="Should match a missing trailing field compared with null",
@@ -35,7 +41,10 @@ TEXT_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="trailing_field_exists_false",
         indexes=({"key": {"cat": 1, "body": "text", "mark": 1}, "name": "text_index"},),
-        doc=({"_id": 1, "cat": 4, "body": "quiet harbor"},),
+        doc=(
+            {"_id": 1, "cat": 4, "body": "quiet harbor"},
+            {"_id": 2, "cat": 5, "body": "quiet harbor"},
+        ),
         filter={"cat": 4, "$text": {"$search": "harbor"}, "mark": {"$exists": False}},
         expected=[{"_id": 1, "cat": 4, "body": "quiet harbor"}],
         msg="Should match a missing trailing field under $exists false",
@@ -43,7 +52,10 @@ TEXT_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="prefix_array_equality",
         indexes=({"key": {"cat": 1, "body": "text", "meta.ver": 1}, "name": "text_index"},),
-        doc=({"_id": 1, "cat": 4, "body": "quiet harbor", "meta": {"ver": 2}},),
+        doc=(
+            {"_id": 1, "cat": 4, "body": "quiet harbor", "meta": {"ver": 2}},
+            {"_id": 2, "cat": 5, "body": "quiet harbor", "meta": {"ver": 2}},
+        ),
         filter={"cat": [3, 4], "$text": {"$search": "harbor"}},
         expected=[],
         msg="Should match nothing when the prefix value is compared with an array",
@@ -51,7 +63,10 @@ TEXT_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="trailing_elemmatch_on_document",
         indexes=({"key": {"cat": 1, "body": "text", "meta.ver": 1}, "name": "text_index"},),
-        doc=({"_id": 1, "cat": 4, "body": "quiet harbor", "meta": {"ver": 2}},),
+        doc=(
+            {"_id": 1, "cat": 4, "body": "quiet harbor", "meta": {"ver": 2}},
+            {"_id": 2, "cat": 5, "body": "quiet harbor", "meta": {"ver": 2}},
+        ),
         filter={"cat": 4, "$text": {"$search": "harbor"}, "meta": {"$elemMatch": {"ver": 2}}},
         expected=[],
         msg="Should match nothing for $elemMatch on a field holding a document",

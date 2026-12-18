@@ -19,7 +19,7 @@ pytestmark = pytest.mark.index
 # Property [Not Over A Single Field Index On A Scalar Field]
 NOT_OVER_A_SINGLE_FIELD_INDEX_ON_A_SCALAR_FIELD_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
-        id="double_not_gt",
+        id="not_not_gt",
         indexes=({"key": {"color": 1}, "name": "not_index"},),
         doc=(
             {"_id": 1, "color": "cyan"},
@@ -88,7 +88,7 @@ NOT_OVER_A_SINGLE_FIELD_INDEX_ON_A_SCALAR_FIELD_TESTS: list[IndexQueryTestCase] 
         filter={"shade": {"$not": {"$exists": False}}},
         hint="not_index",
         expected=[],
-        msg="Should match no document for a field none has",
+        msg="Should match no document for a field none has, whatever the hinted index covers",
     ),
     IndexQueryTestCase(
         id="not_exists_true_on_missing_field",
@@ -100,7 +100,7 @@ NOT_OVER_A_SINGLE_FIELD_INDEX_ON_A_SCALAR_FIELD_TESTS: list[IndexQueryTestCase] 
         filter={"shade": {"$not": {"$exists": True}}},
         hint="not_index",
         expected=[{"_id": 1, "color": "cyan"}, {"_id": 2, "color": "teal"}],
-        msg="Should match every document for a field none has",
+        msg="Should match every document for a field none has, whatever the hinted index covers",
     ),
     IndexQueryTestCase(
         id="not_in_one",

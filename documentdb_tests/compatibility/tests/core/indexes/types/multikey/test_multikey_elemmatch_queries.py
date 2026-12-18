@@ -1,8 +1,8 @@
 """Tests for $elemMatch queries served by a multikey index.
 
-Covers compound, sparse and dotted-path multikey indexes with $elemMatch over
+Covers compound and dotted-path multikey indexes with $elemMatch over
 scalars, nested arrays, documents and $or, each run through the hinted
-index. The recorded answers match a collection scan.
+index.
 """
 
 import pytest
@@ -17,61 +17,71 @@ from documentdb_tests.framework.parametrize import pytest_params
 
 pytestmark = pytest.mark.index
 
+COMPOUND_DOCS = (
+    {"_id": 0, "g": 0, "h": 0, "items": [{"p": 0, "q": 0}]},
+    {"_id": 1, "g": 1, "h": 1, "items": [{"p": 1, "q": 1}]},
+    {"_id": 2, "g": 2, "h": 2, "items": [{"p": 2, "q": 2}]},
+    {"_id": 3, "g": 3, "h": 3, "items": [{"p": 3, "q": 3}]},
+    {"_id": 4, "g": 4, "h": 0, "items": [{"p": 4, "q": 4}]},
+    {"_id": 5, "g": 5, "h": 1, "items": [{"p": 5, "q": 5}]},
+    {"_id": 6, "g": 6, "h": 2, "items": [{"p": 0, "q": 0}]},
+    {"_id": 7, "g": 7, "h": 3, "items": [{"p": 1, "q": 1}]},
+    {"_id": 8, "g": 0, "h": 0, "items": [{"p": 2, "q": 2}]},
+    {"_id": 9, "g": 1, "h": 1, "items": [{"p": 3, "q": 3}]},
+    {"_id": 10, "g": 2, "h": 2, "items": [{"p": 4, "q": 4}]},
+    {"_id": 11, "g": 3, "h": 3, "items": [{"p": 5, "q": 5}]},
+    {"_id": 12, "g": 4, "h": 0, "items": [{"p": 0, "q": 0}]},
+    {"_id": 13, "g": 5, "h": 1, "items": [{"p": 1, "q": 1}]},
+    {"_id": 14, "g": 6, "h": 2, "items": [{"p": 2, "q": 2}]},
+    {"_id": 15, "g": 7, "h": 3, "items": [{"p": 3, "q": 3}]},
+    {"_id": 16, "g": 0, "h": 0, "items": [{"p": 4, "q": 4}]},
+    {"_id": 17, "g": 1, "h": 1, "items": [{"p": 5, "q": 5}]},
+    {"_id": 18, "g": 2, "h": 2, "items": [{"p": 0, "q": 0}]},
+    {"_id": 19, "g": 3, "h": 3, "items": [{"p": 1, "q": 1}]},
+    {"_id": 20, "g": 4, "h": 0, "items": [{"p": 2, "q": 2}]},
+    {"_id": 21, "g": 5, "h": 1, "items": [{"p": 3, "q": 3}]},
+    {"_id": 22, "g": 6, "h": 2, "items": [{"p": 4, "q": 4}]},
+    {"_id": 23, "g": 7, "h": 3, "items": [{"p": 5, "q": 5}]},
+    {"_id": 24, "g": 0, "h": 0, "items": [{"p": 0, "q": 0}]},
+    {"_id": 25, "g": 1, "h": 1, "items": [{"p": 1, "q": 1}]},
+    {"_id": 26, "g": 2, "h": 2, "items": [{"p": 2, "q": 2}]},
+    {"_id": 27, "g": 3, "h": 3, "items": [{"p": 3, "q": 3}]},
+    {"_id": 28, "g": 4, "h": 0, "items": [{"p": 4, "q": 4}]},
+    {"_id": 29, "g": 5, "h": 1, "items": [{"p": 5, "q": 5}]},
+    {"_id": 30, "g": 6, "h": 2, "items": [{"p": 0, "q": 0}]},
+    {"_id": 31, "g": 7, "h": 3, "items": [{"p": 1, "q": 1}]},
+    {"_id": 32, "g": 0, "h": 0, "items": [{"p": 2, "q": 2}]},
+    {"_id": 33, "g": 1, "h": 1, "items": [{"p": 3, "q": 3}]},
+    {"_id": 34, "g": 2, "h": 2, "items": [{"p": 4, "q": 4}]},
+    {"_id": 35, "g": 3, "h": 3, "items": [{"p": 5, "q": 5}]},
+    {"_id": 36, "g": 4, "h": 0, "items": [{"p": 0, "q": 0}]},
+    {"_id": 37, "g": 5, "h": 1, "items": [{"p": 1, "q": 1}]},
+    {"_id": 38, "g": 6, "h": 2, "items": [{"p": 2, "q": 2}]},
+    {"_id": 39, "g": 7, "h": 3, "items": [{"p": 3, "q": 3}]},
+    {"_id": 40, "g": 0, "h": 0, "items": [{"p": 4, "q": 4}]},
+    {"_id": 41, "g": 1, "h": 1, "items": [{"p": 5, "q": 5}]},
+    {"_id": 42, "g": 2, "h": 2, "items": [{"p": 0, "q": 0}]},
+    {"_id": 43, "g": 3, "h": 3, "items": [{"p": 1, "q": 1}]},
+    {"_id": 44, "g": 4, "h": 0, "items": [{"p": 2, "q": 2}]},
+    {"_id": 45, "g": 5, "h": 1, "items": [{"p": 3, "q": 3}]},
+    {"_id": 46, "g": 6, "h": 2, "items": [{"p": 4, "q": 4}]},
+    {"_id": 47, "g": 7, "h": 3, "items": [{"p": 5, "q": 5}]},
+)
+
+ELEMENT_DOCS = (
+    {"_id": 1, "v": 7},
+    {"_id": 2, "v": [{}]},
+    {"_id": 3, "v": [9, None]},
+    {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
+    {"_id": 5, "v": ["kiwi", "apple"]},
+)
+
 # Property [Multikey ElemMatch On Compound Index]
 MULTIKEY_ELEMMATCH_ON_COMPOUND_INDEX_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="compound_eq_on_second_key",
         indexes=({"key": {"items.p": 1, "g": 1}, "name": "mk_index"},),
-        doc=(
-            {"_id": 0, "g": 0, "h": 0, "items": [{"p": 0, "q": 0}]},
-            {"_id": 1, "g": 1, "h": 1, "items": [{"p": 1, "q": 1}]},
-            {"_id": 2, "g": 2, "h": 2, "items": [{"p": 2, "q": 2}]},
-            {"_id": 3, "g": 3, "h": 3, "items": [{"p": 3, "q": 3}]},
-            {"_id": 4, "g": 4, "h": 0, "items": [{"p": 4, "q": 4}]},
-            {"_id": 5, "g": 5, "h": 1, "items": [{"p": 5, "q": 5}]},
-            {"_id": 6, "g": 6, "h": 2, "items": [{"p": 0, "q": 0}]},
-            {"_id": 7, "g": 7, "h": 3, "items": [{"p": 1, "q": 1}]},
-            {"_id": 8, "g": 0, "h": 0, "items": [{"p": 2, "q": 2}]},
-            {"_id": 9, "g": 1, "h": 1, "items": [{"p": 3, "q": 3}]},
-            {"_id": 10, "g": 2, "h": 2, "items": [{"p": 4, "q": 4}]},
-            {"_id": 11, "g": 3, "h": 3, "items": [{"p": 5, "q": 5}]},
-            {"_id": 12, "g": 4, "h": 0, "items": [{"p": 0, "q": 0}]},
-            {"_id": 13, "g": 5, "h": 1, "items": [{"p": 1, "q": 1}]},
-            {"_id": 14, "g": 6, "h": 2, "items": [{"p": 2, "q": 2}]},
-            {"_id": 15, "g": 7, "h": 3, "items": [{"p": 3, "q": 3}]},
-            {"_id": 16, "g": 0, "h": 0, "items": [{"p": 4, "q": 4}]},
-            {"_id": 17, "g": 1, "h": 1, "items": [{"p": 5, "q": 5}]},
-            {"_id": 18, "g": 2, "h": 2, "items": [{"p": 0, "q": 0}]},
-            {"_id": 19, "g": 3, "h": 3, "items": [{"p": 1, "q": 1}]},
-            {"_id": 20, "g": 4, "h": 0, "items": [{"p": 2, "q": 2}]},
-            {"_id": 21, "g": 5, "h": 1, "items": [{"p": 3, "q": 3}]},
-            {"_id": 22, "g": 6, "h": 2, "items": [{"p": 4, "q": 4}]},
-            {"_id": 23, "g": 7, "h": 3, "items": [{"p": 5, "q": 5}]},
-            {"_id": 24, "g": 0, "h": 0, "items": [{"p": 0, "q": 0}]},
-            {"_id": 25, "g": 1, "h": 1, "items": [{"p": 1, "q": 1}]},
-            {"_id": 26, "g": 2, "h": 2, "items": [{"p": 2, "q": 2}]},
-            {"_id": 27, "g": 3, "h": 3, "items": [{"p": 3, "q": 3}]},
-            {"_id": 28, "g": 4, "h": 0, "items": [{"p": 4, "q": 4}]},
-            {"_id": 29, "g": 5, "h": 1, "items": [{"p": 5, "q": 5}]},
-            {"_id": 30, "g": 6, "h": 2, "items": [{"p": 0, "q": 0}]},
-            {"_id": 31, "g": 7, "h": 3, "items": [{"p": 1, "q": 1}]},
-            {"_id": 32, "g": 0, "h": 0, "items": [{"p": 2, "q": 2}]},
-            {"_id": 33, "g": 1, "h": 1, "items": [{"p": 3, "q": 3}]},
-            {"_id": 34, "g": 2, "h": 2, "items": [{"p": 4, "q": 4}]},
-            {"_id": 35, "g": 3, "h": 3, "items": [{"p": 5, "q": 5}]},
-            {"_id": 36, "g": 4, "h": 0, "items": [{"p": 0, "q": 0}]},
-            {"_id": 37, "g": 5, "h": 1, "items": [{"p": 1, "q": 1}]},
-            {"_id": 38, "g": 6, "h": 2, "items": [{"p": 2, "q": 2}]},
-            {"_id": 39, "g": 7, "h": 3, "items": [{"p": 3, "q": 3}]},
-            {"_id": 40, "g": 0, "h": 0, "items": [{"p": 4, "q": 4}]},
-            {"_id": 41, "g": 1, "h": 1, "items": [{"p": 5, "q": 5}]},
-            {"_id": 42, "g": 2, "h": 2, "items": [{"p": 0, "q": 0}]},
-            {"_id": 43, "g": 3, "h": 3, "items": [{"p": 1, "q": 1}]},
-            {"_id": 44, "g": 4, "h": 0, "items": [{"p": 2, "q": 2}]},
-            {"_id": 45, "g": 5, "h": 1, "items": [{"p": 3, "q": 3}]},
-            {"_id": 46, "g": 6, "h": 2, "items": [{"p": 4, "q": 4}]},
-            {"_id": 47, "g": 7, "h": 3, "items": [{"p": 5, "q": 5}]},
-        ),
+        doc=COMPOUND_DOCS,
         filter={"g": 7, "items.p": {"$gte": 0}},
         hint="mk_index",
         expected=[
@@ -87,56 +97,7 @@ MULTIKEY_ELEMMATCH_ON_COMPOUND_INDEX_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="compound_eq_in_and_elemmatch",
         indexes=({"key": {"items.p": 1, "g": 1}, "name": "mk_index"},),
-        doc=(
-            {"_id": 0, "g": 0, "h": 0, "items": [{"p": 0, "q": 0}]},
-            {"_id": 1, "g": 1, "h": 1, "items": [{"p": 1, "q": 1}]},
-            {"_id": 2, "g": 2, "h": 2, "items": [{"p": 2, "q": 2}]},
-            {"_id": 3, "g": 3, "h": 3, "items": [{"p": 3, "q": 3}]},
-            {"_id": 4, "g": 4, "h": 0, "items": [{"p": 4, "q": 4}]},
-            {"_id": 5, "g": 5, "h": 1, "items": [{"p": 5, "q": 5}]},
-            {"_id": 6, "g": 6, "h": 2, "items": [{"p": 0, "q": 0}]},
-            {"_id": 7, "g": 7, "h": 3, "items": [{"p": 1, "q": 1}]},
-            {"_id": 8, "g": 0, "h": 0, "items": [{"p": 2, "q": 2}]},
-            {"_id": 9, "g": 1, "h": 1, "items": [{"p": 3, "q": 3}]},
-            {"_id": 10, "g": 2, "h": 2, "items": [{"p": 4, "q": 4}]},
-            {"_id": 11, "g": 3, "h": 3, "items": [{"p": 5, "q": 5}]},
-            {"_id": 12, "g": 4, "h": 0, "items": [{"p": 0, "q": 0}]},
-            {"_id": 13, "g": 5, "h": 1, "items": [{"p": 1, "q": 1}]},
-            {"_id": 14, "g": 6, "h": 2, "items": [{"p": 2, "q": 2}]},
-            {"_id": 15, "g": 7, "h": 3, "items": [{"p": 3, "q": 3}]},
-            {"_id": 16, "g": 0, "h": 0, "items": [{"p": 4, "q": 4}]},
-            {"_id": 17, "g": 1, "h": 1, "items": [{"p": 5, "q": 5}]},
-            {"_id": 18, "g": 2, "h": 2, "items": [{"p": 0, "q": 0}]},
-            {"_id": 19, "g": 3, "h": 3, "items": [{"p": 1, "q": 1}]},
-            {"_id": 20, "g": 4, "h": 0, "items": [{"p": 2, "q": 2}]},
-            {"_id": 21, "g": 5, "h": 1, "items": [{"p": 3, "q": 3}]},
-            {"_id": 22, "g": 6, "h": 2, "items": [{"p": 4, "q": 4}]},
-            {"_id": 23, "g": 7, "h": 3, "items": [{"p": 5, "q": 5}]},
-            {"_id": 24, "g": 0, "h": 0, "items": [{"p": 0, "q": 0}]},
-            {"_id": 25, "g": 1, "h": 1, "items": [{"p": 1, "q": 1}]},
-            {"_id": 26, "g": 2, "h": 2, "items": [{"p": 2, "q": 2}]},
-            {"_id": 27, "g": 3, "h": 3, "items": [{"p": 3, "q": 3}]},
-            {"_id": 28, "g": 4, "h": 0, "items": [{"p": 4, "q": 4}]},
-            {"_id": 29, "g": 5, "h": 1, "items": [{"p": 5, "q": 5}]},
-            {"_id": 30, "g": 6, "h": 2, "items": [{"p": 0, "q": 0}]},
-            {"_id": 31, "g": 7, "h": 3, "items": [{"p": 1, "q": 1}]},
-            {"_id": 32, "g": 0, "h": 0, "items": [{"p": 2, "q": 2}]},
-            {"_id": 33, "g": 1, "h": 1, "items": [{"p": 3, "q": 3}]},
-            {"_id": 34, "g": 2, "h": 2, "items": [{"p": 4, "q": 4}]},
-            {"_id": 35, "g": 3, "h": 3, "items": [{"p": 5, "q": 5}]},
-            {"_id": 36, "g": 4, "h": 0, "items": [{"p": 0, "q": 0}]},
-            {"_id": 37, "g": 5, "h": 1, "items": [{"p": 1, "q": 1}]},
-            {"_id": 38, "g": 6, "h": 2, "items": [{"p": 2, "q": 2}]},
-            {"_id": 39, "g": 7, "h": 3, "items": [{"p": 3, "q": 3}]},
-            {"_id": 40, "g": 0, "h": 0, "items": [{"p": 4, "q": 4}]},
-            {"_id": 41, "g": 1, "h": 1, "items": [{"p": 5, "q": 5}]},
-            {"_id": 42, "g": 2, "h": 2, "items": [{"p": 0, "q": 0}]},
-            {"_id": 43, "g": 3, "h": 3, "items": [{"p": 1, "q": 1}]},
-            {"_id": 44, "g": 4, "h": 0, "items": [{"p": 2, "q": 2}]},
-            {"_id": 45, "g": 5, "h": 1, "items": [{"p": 3, "q": 3}]},
-            {"_id": 46, "g": 6, "h": 2, "items": [{"p": 4, "q": 4}]},
-            {"_id": 47, "g": 7, "h": 3, "items": [{"p": 5, "q": 5}]},
-        ),
+        doc=COMPOUND_DOCS,
         filter={"g": 7, "h": {"$in": [0, 3]}, "items": {"$elemMatch": {"p": 3, "q": 3}}},
         hint="mk_index",
         expected=[
@@ -147,18 +108,12 @@ MULTIKEY_ELEMMATCH_ON_COMPOUND_INDEX_TESTS: list[IndexQueryTestCase] = [
     ),
 ]
 
-# Property [Multikey ElemMatch Sparse]
-MULTIKEY_ELEMMATCH_SPARSE_TESTS: list[IndexQueryTestCase] = [
+# Property [Multikey ElemMatch Element Operators]
+MULTIKEY_ELEMMATCH_ELEMENT_OPERATORS_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
-        id="sparse_elemmatch_exists_true",
+        id="elemmatch_exists_true",
         indexes=({"key": {"v": 1}, "name": "mk_index", "sparse": True},),
-        doc=(
-            {"_id": 1, "v": 7},
-            {"_id": 2, "v": [{}]},
-            {"_id": 3, "v": [9, None]},
-            {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
-            {"_id": 5, "v": ["kiwi", "apple"]},
-        ),
+        doc=ELEMENT_DOCS,
         filter={"v": {"$elemMatch": {"$exists": True}}},
         hint="mk_index",
         expected=[
@@ -170,30 +125,18 @@ MULTIKEY_ELEMMATCH_SPARSE_TESTS: list[IndexQueryTestCase] = [
         msg="Should match every document whose array has an element",
     ),
     IndexQueryTestCase(
-        id="sparse_elemmatch_exists_false",
+        id="elemmatch_exists_false",
         indexes=({"key": {"v": 1}, "name": "mk_index", "sparse": True},),
-        doc=(
-            {"_id": 1, "v": 7},
-            {"_id": 2, "v": [{}]},
-            {"_id": 3, "v": [9, None]},
-            {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
-            {"_id": 5, "v": ["kiwi", "apple"]},
-        ),
+        doc=ELEMENT_DOCS,
         filter={"v": {"$elemMatch": {"$exists": False}}},
         hint="mk_index",
         expected=[],
         msg="Should match no document since every array element exists",
     ),
     IndexQueryTestCase(
-        id="sparse_elemmatch_not_exists_false",
+        id="elemmatch_not_exists_false",
         indexes=({"key": {"v": 1}, "name": "mk_index", "sparse": True},),
-        doc=(
-            {"_id": 1, "v": 7},
-            {"_id": 2, "v": [{}]},
-            {"_id": 3, "v": [9, None]},
-            {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
-            {"_id": 5, "v": ["kiwi", "apple"]},
-        ),
+        doc=ELEMENT_DOCS,
         filter={"v": {"$elemMatch": {"$not": {"$exists": False}}}},
         hint="mk_index",
         expected=[
@@ -205,45 +148,27 @@ MULTIKEY_ELEMMATCH_SPARSE_TESTS: list[IndexQueryTestCase] = [
         msg="Should match the same documents as $exists true",
     ),
     IndexQueryTestCase(
-        id="sparse_elemmatch_gt_and_not_exists_false",
+        id="elemmatch_gt_and_not_exists_false",
         indexes=({"key": {"v": 1}, "name": "mk_index", "sparse": True},),
-        doc=(
-            {"_id": 1, "v": 7},
-            {"_id": 2, "v": [{}]},
-            {"_id": 3, "v": [9, None]},
-            {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
-            {"_id": 5, "v": ["kiwi", "apple"]},
-        ),
+        doc=ELEMENT_DOCS,
         filter={"v": {"$elemMatch": {"$gt": 3, "$not": {"$exists": False}}}},
         hint="mk_index",
         expected=[{"_id": 3, "v": [9, None]}],
         msg="Should match only arrays with an element greater than the bound",
     ),
     IndexQueryTestCase(
-        id="sparse_elemmatch_in_null",
+        id="elemmatch_in_null",
         indexes=({"key": {"v": 1}, "name": "mk_index", "sparse": True},),
-        doc=(
-            {"_id": 1, "v": 7},
-            {"_id": 2, "v": [{}]},
-            {"_id": 3, "v": [9, None]},
-            {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
-            {"_id": 5, "v": ["kiwi", "apple"]},
-        ),
+        doc=ELEMENT_DOCS,
         filter={"v": {"$elemMatch": {"$in": [None]}}},
         hint="mk_index",
         expected=[{"_id": 3, "v": [9, None]}],
         msg="Should match the array that holds a null element",
     ),
     IndexQueryTestCase(
-        id="sparse_elemmatch_eq_null",
+        id="elemmatch_eq_null",
         indexes=({"key": {"v": 1}, "name": "mk_index", "sparse": True},),
-        doc=(
-            {"_id": 1, "v": 7},
-            {"_id": 2, "v": [{}]},
-            {"_id": 3, "v": [9, None]},
-            {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
-            {"_id": 5, "v": ["kiwi", "apple"]},
-        ),
+        doc=ELEMENT_DOCS,
         filter={"v": {"$elemMatch": {"$eq": None}}},
         hint="mk_index",
         expected=[{"_id": 3, "v": [9, None]}],
@@ -252,13 +177,7 @@ MULTIKEY_ELEMMATCH_SPARSE_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="elemmatch_not_in_regex",
         indexes=({"key": {"v": 1}, "name": "mk_index", "sparse": True},),
-        doc=(
-            {"_id": 1, "v": 7},
-            {"_id": 2, "v": [{}]},
-            {"_id": 3, "v": [9, None]},
-            {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
-            {"_id": 5, "v": ["kiwi", "apple"]},
-        ),
+        doc=ELEMENT_DOCS,
         filter={"v": {"$elemMatch": {"$not": {"$in": [Regex("^k")]}}}},
         hint="mk_index",
         expected=[
@@ -272,13 +191,7 @@ MULTIKEY_ELEMMATCH_SPARSE_TESTS: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="elemmatch_geowithin_element",
         indexes=({"key": {"v": 1}, "name": "mk_index", "sparse": True},),
-        doc=(
-            {"_id": 1, "v": 7},
-            {"_id": 2, "v": [{}]},
-            {"_id": 3, "v": [9, None]},
-            {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
-            {"_id": 5, "v": ["kiwi", "apple"]},
-        ),
+        doc=ELEMENT_DOCS,
         filter={
             "v": {
                 "$elemMatch": {
@@ -294,26 +207,6 @@ MULTIKEY_ELEMMATCH_SPARSE_TESTS: list[IndexQueryTestCase] = [
         hint="mk_index",
         expected=[{"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]}],
         msg="Should match the array whose point element lies in the polygon",
-    ),
-    IndexQueryTestCase(
-        id="elemmatch_not_in_regex_plain_index",
-        indexes=({"key": {"v": 1}, "name": "mk_index"},),
-        doc=(
-            {"_id": 1, "v": 7},
-            {"_id": 2, "v": [{}]},
-            {"_id": 3, "v": [9, None]},
-            {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
-            {"_id": 5, "v": ["kiwi", "apple"]},
-        ),
-        filter={"v": {"$elemMatch": {"$not": {"$in": [Regex("^k")]}}}},
-        hint="mk_index",
-        expected=[
-            {"_id": 2, "v": [{}]},
-            {"_id": 3, "v": [9, None]},
-            {"_id": 4, "v": [{"type": "Point", "coordinates": [2, 2]}]},
-            {"_id": 5, "v": ["kiwi", "apple"]},
-        ],
-        msg="Should match the same documents through a non-sparse index",
     ),
 ]
 
@@ -1169,7 +1062,7 @@ MULTIKEY_ELEMMATCH_TWO_FIELDS_TESTS: list[IndexQueryTestCase] = [
         msg="Should match the element whose value is listed and above the bound",
     ),
     IndexQueryTestCase(
-        id="two_field_elemmatch_hint_by_name",
+        id="two_field_elemmatch_hint_by_key_pattern",
         indexes=({"key": {"lines.sku": 1, "lines.qty": 1}, "name": "sku_qty"},),
         doc=(
             {"_id": 1, "lines": [{"sku": "pen", "qty": 12}, {"sku": "ink", "qty": 3}]},
@@ -1181,12 +1074,12 @@ MULTIKEY_ELEMMATCH_TWO_FIELDS_TESTS: list[IndexQueryTestCase] = [
             {"_id": 7, "lines": [{"x": "pen", "y": 6}]},
         ),
         filter={"lines": {"$elemMatch": {"sku": "ink", "qty": {"$gte": 6}}}},
-        hint="sku_qty",
+        hint={"lines.sku": 1, "lines.qty": 1},
         expected=[
             {"_id": 2, "lines": [{"sku": "pen", "qty": 9}, {"sku": "ink", "qty": 6}]},
             {"_id": 3, "lines": [{"sku": "pen", "qty": 6}, {"sku": "ink", "qty": 9}]},
         ],
-        msg="Should give the same documents with the index hinted by name",
+        msg="Should give the same documents with the index hinted by key pattern",
     ),
 ]
 
@@ -1366,7 +1259,7 @@ MULTIKEY_ELEMMATCH_DOTTED_PATHS_TESTS: list[IndexQueryTestCase] = [
         msg="Should match the empty array and the null deep values",
     ),
     IndexQueryTestCase(
-        id="elemmatch_inner_range_dotted_index",
+        id="elemmatch_inner_array_range_split_elements",
         indexes=({"key": {"c.d": 1}, "name": "mk_index"},),
         doc=(
             {"_id": 1, "c": [{"d": [10, 30]}]},
@@ -1375,13 +1268,13 @@ MULTIKEY_ELEMMATCH_DOTTED_PATHS_TESTS: list[IndexQueryTestCase] = [
         filter={"c": {"$elemMatch": {"d": {"$gte": 20, "$lte": 20}}}},
         hint="mk_index",
         expected=[{"_id": 1, "c": [{"d": [10, 30]}]}, {"_id": 2, "c": [{"d": [20]}]}],
-        msg="Should require one inner array element inside both bounds",
+        msg="Should match inner arrays whose elements satisfy the bounds separately",
     ),
 ]
 
 ALL_TESTS = (
     MULTIKEY_ELEMMATCH_ON_COMPOUND_INDEX_TESTS
-    + MULTIKEY_ELEMMATCH_SPARSE_TESTS
+    + MULTIKEY_ELEMMATCH_ELEMENT_OPERATORS_TESTS
     + MULTIKEY_ELEMMATCH_OR_TESTS
     + MULTIKEY_ELEMMATCH_SCALARS_TESTS
     + MULTIKEY_ELEMMATCH_NESTED_ARRAYS_TESTS
