@@ -91,7 +91,7 @@ FIND_AND_MODIFY_POSITIONAL_TESTS_0: list[CommandTestCase] = [
     CommandTestCase(
         "replacement_update",
         docs=DOCS_1,
-        command={"query": {"nums": 9}, "update": {"nums": [9], "c": 5}, "fields": {"nums.$": 1}},
+        command={"query": {"nums": 9}, "update": {"nums": [7, 8], "c": 5}, "fields": {"nums.$": 1}},
         expected={"value": {"_id": 1, "nums": [9]}},
         msg="Should return the pre-image element for a replacement update",
     ),
@@ -118,11 +118,11 @@ FIND_AND_MODIFY_POSITIONAL_TESTS_0: list[CommandTestCase] = [
         "elemMatch_query_positional_remove",
         docs=DOCS_1,
         command={
-            "query": {"arr": {"$elemMatch": {"n": "a", "q": {"$lt": 2}}}},
+            "query": {"arr": {"$elemMatch": {"n": "b", "q": {"$gt": 1}}}},
             "remove": True,
             "fields": {"_id": 0, "arr.$": 1},
         },
-        expected={"value": {"arr": [{"n": "a", "q": 1}]}},
+        expected={"value": {"arr": [{"n": "b", "q": 2}]}},
         msg="Should return the element the $elemMatch matched in the removed document",
     ),
     CommandTestCase(
