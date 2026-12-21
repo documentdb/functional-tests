@@ -29,7 +29,7 @@ def _copies(*names: str) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class SplitEdgeTestCase(BaseTestCase):
-    """A large update event reshaped by ``stages`` before the split stage.
+    """A large update event with ``stages`` placed before the split stage.
 
     Attributes:
         stages: Stages placed between $changeStream and $changeStreamSplitLargeEvent
@@ -103,8 +103,8 @@ def _read_fragments(collection, test_case: SplitEdgeTestCase) -> Any:
 
 @pytest.mark.requires(change_streams=True)
 @pytest.mark.parametrize("test_case", pytest_params(SPLIT_NUMBERING_TESTS))
-def test_changeStreamSplitLargeEvent_pipeline_edges(collection, test_case: SplitEdgeTestCase):
-    """Test the split output for a large update event reshaped by earlier stages."""
+def test_changeStreamSplitLargeEvent_fragment_limits(collection, test_case: SplitEdgeTestCase):
+    """Test the fragment count and fields for a large update event split into limited fragments."""
     _create_collection(collection)
     result = _read_fragments(collection, test_case)
     expected: dict[str, Any] = {
