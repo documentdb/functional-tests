@@ -99,6 +99,18 @@ EARLIER_STAGE_CASES = [
         "Should not split when a $replaceRoot leaves a small document",
         id="replace_root_no_split",
     ),
+    pytest.param(
+        [{"$redact": "$$KEEP"}],
+        [None, {"fragment": 1, "of": 2}, {"fragment": 2, "of": 2}],
+        "Should split the event an earlier $redact stage kept",
+        id="redact_keep_then_split",
+    ),
+    pytest.param(
+        [{"$replaceRoot": {"newRoot": {"$mergeObjects": ["$$ROOT", {"copy": "$fullDocument.a"}]}}}],
+        [None, {"fragment": 1, "of": 2}, {"fragment": 2, "of": 2}],
+        "Should split the larger document an earlier $replaceRoot stage built",
+        id="replace_root_adds_large_field_then_split",
+    ),
 ]
 
 

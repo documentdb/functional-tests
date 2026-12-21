@@ -13,13 +13,15 @@ from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
 from documentdb_tests.framework.assertions import assertResult
 from documentdb_tests.framework.error_codes import (
     CHANGE_STREAM_SPLIT_NOT_LAST_STAGE_ERROR,
+    FACET_PIPELINE_INVALID_STAGE_ERROR,
     ILLEGAL_OPERATION_ERROR,
 )
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 
 # Property [Stage Position Rejection]: $changeStreamSplitLargeEvent must be the last stage of a
-# $changeStream pipeline; a stage after it, or a pipeline without $changeStream, is rejected.
+# $changeStream pipeline; a stage after it, a pipeline without $changeStream, or a $facet
+# sub-pipeline is rejected.
 CHANGESTREAMSPLITLARGEEVENT_POSITION_ERROR_TESTS: list[CommandTestCase] = [
     CommandTestCase(
         "not_last_stage",
@@ -44,6 +46,19 @@ CHANGESTREAMSPLITLARGEEVENT_POSITION_ERROR_TESTS: list[CommandTestCase] = [
         },
         error_code=ILLEGAL_OPERATION_ERROR,
         msg="$changeStreamSplitLargeEvent should be rejected without $changeStream",
+    ),
+    CommandTestCase(
+        "in_facet_sub_pipeline",
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {"$changeStream": {}},
+                {"$facet": {"f": [{"$changeStreamSplitLargeEvent": {}}]}},
+            ],
+            "cursor": {},
+        },
+        error_code=FACET_PIPELINE_INVALID_STAGE_ERROR,
+        msg="$changeStreamSplitLargeEvent should be rejected in a $facet sub-pipeline",
     ),
 ]
 
