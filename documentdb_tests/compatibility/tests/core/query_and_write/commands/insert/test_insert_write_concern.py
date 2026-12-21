@@ -1,7 +1,8 @@
 """
 Insert writeConcern tests.
 
-Tests writeConcern parameter behavior including w values and invalid types.
+Tests writeConcern parameter behavior including w values, invalid types
+and non-majority string modes.
 """
 
 from dataclasses import dataclass
@@ -9,10 +10,19 @@ from typing import Any
 
 import pytest
 
-from documentdb_tests.framework.assertions import assertNotError, assertResult, assertSuccessPartial
-from documentdb_tests.framework.error_codes import TYPE_MISMATCH_ERROR
+from documentdb_tests.framework.assertions import (
+    assertNotError,
+    assertProperties,
+    assertResult,
+    assertSuccessPartial,
+)
+from documentdb_tests.framework.error_codes import (
+    TYPE_MISMATCH_ERROR,
+    UNKNOWN_REPL_WRITE_CONCERN_ERROR,
+)
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
+from documentdb_tests.framework.property_checks import Eq
 from documentdb_tests.framework.test_case import BaseTestCase
 
 
@@ -138,3 +148,41 @@ def test_insert_write_concern_w0(collection):
         },
     )
     assertNotError(result, msg="insert should not error with writeConcern w:0.")
+
+
+# Property [writeConcern String Mode]: on a replica set, a w string other than
+# "majority" names a mode the set does not define; the write is applied and a
+# writeConcernError UnknownReplWriteConcern is reported.
+STRING_MODE_TESTS: list[WriteConcernTest] = [
+    WriteConcernTest(
+        "w_undefined_mode_name",
+        write_concern={"w": "noSuchMode"},
+        msg="insert should write and report UnknownReplWriteConcern for an undefined mode",
+    ),
+    WriteConcernTest(
+        "w_digit_mode_name",
+        write_concern={"w": "2"},
+        msg="insert should treat a numeric string w as a mode name it cannot satisfy",
+    ),
+]
+
+
+@pytest.mark.insert
+@pytest.mark.requires(quorum_write_concern=True)
+@pytest.mark.parametrize("test", pytest_params(STRING_MODE_TESTS))
+def test_insert_write_concern_string_mode(collection, test: WriteConcernTest):
+    """Test insert reports a writeConcernError for an undefined w mode name."""
+    result = execute_command(
+        collection,
+        {
+            "insert": collection.name,
+            "documents": [{"_id": 1}],
+            "writeConcern": test.write_concern,
+        },
+    )
+    assertProperties(
+        result,
+        {"ok": Eq(1.0), "n": Eq(1), "writeConcernError.code": Eq(UNKNOWN_REPL_WRITE_CONCERN_ERROR)},
+        msg=test.msg,
+        raw_res=True,
+    )
