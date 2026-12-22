@@ -24,6 +24,7 @@ from documentdb_tests.framework.error_codes import (
     ARRAY_ELEM_AT_INDEX_TYPE_ERROR,
     EXPRESSION_TYPE_MISMATCH_ERROR,
 )
+from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DECIMAL128_HALF,
     DECIMAL128_INFINITY,
@@ -391,3 +392,12 @@ def test_arrayElemAt_composite_array_as_index(collection):
         collection, {"$arrayElemAt": [[10, 20, 30], "$x.y"]}, {"x": [{"y": 0}, {"y": 1}]}
     )
     assert_expression_result(result, error_code=ARRAY_ELEM_AT_INDEX_TYPE_ERROR)
+
+
+@pytest.mark.parametrize("test", pytest_params(ALL_TESTS))
+def test_arrayElemAt_errors(collection, test):
+    """Test $arrayElemAt rejects invalid array and index arguments."""
+    result = execute_expression_with_insert(collection, test.expression, test.doc)
+    assert_expression_result(
+        result, expected=test.expected, error_code=test.error_code, msg=test.msg
+    )
