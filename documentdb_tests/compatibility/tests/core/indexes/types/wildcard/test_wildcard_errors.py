@@ -20,9 +20,13 @@ from documentdb_tests.framework.error_codes import (
     PROJECT_COMPUTED_FIELD_BANNED_ERROR,
     PROJECT_EXCLUSION_IN_INCLUSION_ERROR,
     PROJECT_PATH_COLLISION_CHILD_AFTER_PARENT_ERROR,
+    WILDCARD_COMPOUND_KEY_NOT_EXCLUDED_ERROR,
+    WILDCARD_COMPOUND_KEY_OVERLAPS_PREFIX_ERROR,
+    WILDCARD_COMPOUND_KEY_OVERLAPS_PROJECTION_ERROR,
     WILDCARD_COMPOUND_PREFIX_MULTIKEY_ERROR,
     WILDCARD_COMPOUND_PREFIX_NOT_EXCLUDED_ERROR,
     WILDCARD_MULTIPLE_FIELDS_ERROR,
+    WILDCARD_PROJECTION_PATH_OVERLAP_ERROR,
 )
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
@@ -246,6 +250,52 @@ INVALID_PROJECTION_TESTS: list[IndexTestCase] = [
 @pytest.mark.parametrize("test", pytest_params(INVALID_PROJECTION_TESTS))
 def test_wildcard_projection_invalid(collection, test):
     """Verify invalid wildcardProjection configurations are rejected with the correct code."""
+    result = execute_command(
+        collection,
+        {"createIndexes": collection.name, "indexes": list(test.indexes)},
+    )
+    assertFailureCode(result, test.expected, msg=test.msg)
+
+
+COMPOUND_WILDCARD_INVALID_TESTS: list[IndexTestCase] = [
+    IndexTestCase(
+        id="compound_key_equals_prefix_rejected",
+        indexes=({"key": {"a": 1, "a.$**": 1}, "name": "cwi"},),
+        expected=WILDCARD_COMPOUND_KEY_OVERLAPS_PREFIX_ERROR,
+        msg="Regular key equal to the scoped wildcard path should fail with 7246204",
+    ),
+    IndexTestCase(
+        id="compound_key_below_prefix_rejected",
+        indexes=({"key": {"a.b": 1, "a.$**": 1}, "name": "cwi"},),
+        expected=WILDCARD_COMPOUND_KEY_OVERLAPS_PREFIX_ERROR,
+        msg="Regular key below the scoped wildcard path should fail with 7246204",
+    ),
+    IndexTestCase(
+        id="compound_exclusion_key_uncovered_rejected",
+        indexes=({"key": {"c": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"a": 0}},),
+        expected=WILDCARD_COMPOUND_KEY_NOT_EXCLUDED_ERROR,
+        msg="Exclusion projection that does not name the regular key should fail with 7246210",
+    ),
+    IndexTestCase(
+        id="compound_projection_fields_overlap_rejected",
+        indexes=(
+            {"key": {"z": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"a": 0, "a.b": 0}},
+        ),
+        expected=WILDCARD_PROJECTION_PATH_OVERLAP_ERROR,
+        msg="Projection paths that overlap should fail with 7246200",
+    ),
+    IndexTestCase(
+        id="compound_inclusion_equals_key_rejected",
+        indexes=({"key": {"a": 1, "$**": 1}, "name": "cwi", "wildcardProjection": {"a": 1}},),
+        expected=WILDCARD_COMPOUND_KEY_OVERLAPS_PROJECTION_ERROR,
+        msg="Inclusion projection naming the regular key should fail with 7246208",
+    ),
+]
+
+
+@pytest.mark.parametrize("test", pytest_params(COMPOUND_WILDCARD_INVALID_TESTS))
+def test_compound_wildcard_invalid(collection, test):
+    """Verify invalid compound wildcard key and projection combinations are rejected."""
     result = execute_command(
         collection,
         {"createIndexes": collection.name, "indexes": list(test.indexes)},
