@@ -2,7 +2,7 @@
 Value error tests for $range expression.
 
 Tests non-integral values, special numeric values (NaN, Infinity),
-step zero, out-of-int32-range values, and wrong arity.
+step zero, out-of-int32-range values, the element cap, and wrong arity.
 """
 
 import pytest
@@ -17,6 +17,7 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
     execute_expression_with_insert,
 )
 from documentdb_tests.framework.error_codes import (
+    BSON_OBJECT_TOO_LARGE_ERROR,
     EXPRESSION_ARITY_ERROR,
     RANGE_END_NOT_INT32_ERROR,
     RANGE_START_NOT_INTEGRAL_ERROR,
@@ -207,6 +208,12 @@ SPECIAL_NUMERIC_TESTS: list[ExpressionTestCase] = [
         error_code=RANGE_END_NOT_INT32_ERROR,
         msg="$range should reject Decimal128 -Infinity end",
     ),
+    ExpressionTestCase(
+        "decimal128_nan_end",
+        expression={"$range": [12, DECIMAL128_NAN]},
+        error_code=RANGE_END_NOT_INT32_ERROR,
+        msg="$range should reject Decimal128 NaN end",
+    ),
 ]
 
 # Property [Step Zero]: $range rejects zero step value.
@@ -336,6 +343,28 @@ OUT_OF_INT32_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
+# Property [Element Cap]: $range rejects a result with more elements than the cap.
+ELEMENT_CAP_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "one_past_element_cap",
+        expression={"$range": [0, 4194304]},
+        error_code=BSON_OBJECT_TOO_LARGE_ERROR,
+        msg="$range should reject a range with 4194304 elements",
+    ),
+    ExpressionTestCase(
+        "step_two_one_past_element_cap",
+        expression={"$range": [0, 8388610, 2]},
+        error_code=BSON_OBJECT_TOO_LARGE_ERROR,
+        msg="$range should reject a range with a positive step and 4194305 elements",
+    ),
+    ExpressionTestCase(
+        "negative_step_one_past_element_cap",
+        expression={"$range": [4194304, 0, -1]},
+        error_code=BSON_OBJECT_TOO_LARGE_ERROR,
+        msg="$range should reject a range with a negative step and 4194304 elements",
+    ),
+]
+
 # Property [Arity]: $range rejects wrong number of arguments.
 ARITY_ERROR_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
@@ -356,6 +385,26 @@ ARITY_ERROR_TESTS: list[ExpressionTestCase] = [
         error_code=EXPRESSION_ARITY_ERROR,
         msg="$range should error with four arguments",
     ),
+    ExpressionTestCase(
+        "array_field_argument",
+        expression={"$range": "$a"},
+        doc={"a": [1, 12, 13]},
+        error_code=EXPRESSION_ARITY_ERROR,
+        msg="$range should error when the argument is a field holding an array",
+    ),
+    ExpressionTestCase(
+        "string_field_argument",
+        expression={"$range": "$a"},
+        doc={"a": "fge"},
+        error_code=EXPRESSION_ARITY_ERROR,
+        msg="$range should error when the argument is a field holding a string",
+    ),
+    ExpressionTestCase(
+        "null_argument",
+        expression={"$range": None},
+        error_code=EXPRESSION_ARITY_ERROR,
+        msg="$range should error when the argument is null",
+    ),
 ]
 
 ALL_TESTS = (
@@ -365,6 +414,7 @@ ALL_TESTS = (
     + SPECIAL_NUMERIC_TESTS
     + STEP_ZERO_TESTS
     + OUT_OF_INT32_TESTS
+    + ELEMENT_CAP_TESTS
     + ARITY_ERROR_TESTS
 )
 
