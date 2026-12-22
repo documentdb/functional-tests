@@ -591,11 +591,304 @@ COLLATION_WINDOW_FUNCTION_TESTS: list[CommandTestCase] = [
     ),
 ]
 
+# Property [Window Accumulators Numeric Ordering]: the numericOrdering collation makes $min, $max,
+# $topN, $bottomN, $minN and $maxN windows compare digit strings by number, in sliding and
+# whole-partition frames.
+NUMERIC_ORDERING_DOCS = [
+    {"_id": 1, "partition": "A", "s": "10"},
+    {"_id": 2, "partition": "A", "s": "9"},
+    {"_id": 3, "partition": "A", "s": "100"},
+]
+
+COLLATION_WINDOW_NUMERIC_ORDERING_TESTS: list[CommandTestCase] = [
+    CommandTestCase(
+        "window_min_sliding",
+        docs=NUMERIC_ORDERING_DOCS,
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "partitionBy": "$partition",
+                        "sortBy": {"_id": 1},
+                        "output": {"r": {"$min": "$s", "window": {"documents": [-1, 0]}}},
+                    }
+                }
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[
+            {"_id": 1, "partition": "A", "s": "10", "r": "10"},
+            {"_id": 2, "partition": "A", "s": "9", "r": "9"},
+            {"_id": 3, "partition": "A", "s": "100", "r": "9"},
+        ],
+        msg="$min in a window should compare strings with the numericOrdering collation",
+    ),
+    CommandTestCase(
+        "window_max_sliding",
+        docs=NUMERIC_ORDERING_DOCS,
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "partitionBy": "$partition",
+                        "sortBy": {"_id": 1},
+                        "output": {"r": {"$max": "$s", "window": {"documents": [-1, 0]}}},
+                    }
+                }
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[
+            {"_id": 1, "partition": "A", "s": "10", "r": "10"},
+            {"_id": 2, "partition": "A", "s": "9", "r": "10"},
+            {"_id": 3, "partition": "A", "s": "100", "r": "100"},
+        ],
+        msg="$max in a window should compare strings with the numericOrdering collation",
+    ),
+    CommandTestCase(
+        "window_topN_sliding",
+        docs=NUMERIC_ORDERING_DOCS,
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "partitionBy": "$partition",
+                        "sortBy": {"_id": 1},
+                        "output": {
+                            "r": {
+                                "$topN": {"n": 2, "output": "$s", "sortBy": {"s": 1}},
+                                "window": {"documents": [-1, 0]},
+                            }
+                        },
+                    }
+                }
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[
+            {"_id": 1, "partition": "A", "s": "10", "r": ["10"]},
+            {"_id": 2, "partition": "A", "s": "9", "r": ["9", "10"]},
+            {"_id": 3, "partition": "A", "s": "100", "r": ["9", "100"]},
+        ],
+        msg="$topN in a window should compare strings with the numericOrdering collation",
+    ),
+    CommandTestCase(
+        "window_topN_whole",
+        docs=NUMERIC_ORDERING_DOCS,
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "partitionBy": "$partition",
+                        "sortBy": {"_id": 1},
+                        "output": {
+                            "r": {
+                                "$topN": {"n": 2, "output": "$s", "sortBy": {"s": 1}},
+                                "window": {"documents": ["unbounded", "unbounded"]},
+                            }
+                        },
+                    }
+                }
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[
+            {"_id": 1, "partition": "A", "s": "10", "r": ["9", "10"]},
+            {"_id": 2, "partition": "A", "s": "9", "r": ["9", "10"]},
+            {"_id": 3, "partition": "A", "s": "100", "r": ["9", "10"]},
+        ],
+        msg="$topN in a window should compare strings with the numericOrdering collation",
+    ),
+    CommandTestCase(
+        "window_bottomN_sliding",
+        docs=NUMERIC_ORDERING_DOCS,
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "partitionBy": "$partition",
+                        "sortBy": {"_id": 1},
+                        "output": {
+                            "r": {
+                                "$bottomN": {"n": 2, "output": "$s", "sortBy": {"s": 1}},
+                                "window": {"documents": [-1, 0]},
+                            }
+                        },
+                    }
+                }
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[
+            {"_id": 1, "partition": "A", "s": "10", "r": ["10"]},
+            {"_id": 2, "partition": "A", "s": "9", "r": ["9", "10"]},
+            {"_id": 3, "partition": "A", "s": "100", "r": ["9", "100"]},
+        ],
+        msg="$bottomN in a window should compare strings with the numericOrdering collation",
+    ),
+    CommandTestCase(
+        "window_bottomN_whole",
+        docs=NUMERIC_ORDERING_DOCS,
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "partitionBy": "$partition",
+                        "sortBy": {"_id": 1},
+                        "output": {
+                            "r": {
+                                "$bottomN": {"n": 2, "output": "$s", "sortBy": {"s": 1}},
+                                "window": {"documents": ["unbounded", "unbounded"]},
+                            }
+                        },
+                    }
+                }
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[
+            {"_id": 1, "partition": "A", "s": "10", "r": ["10", "100"]},
+            {"_id": 2, "partition": "A", "s": "9", "r": ["10", "100"]},
+            {"_id": 3, "partition": "A", "s": "100", "r": ["10", "100"]},
+        ],
+        msg="$bottomN in a window should compare strings with the numericOrdering collation",
+    ),
+    CommandTestCase(
+        "window_minN_sliding",
+        docs=NUMERIC_ORDERING_DOCS,
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "partitionBy": "$partition",
+                        "sortBy": {"_id": 1},
+                        "output": {
+                            "r": {
+                                "$minN": {"n": 2, "input": "$s"},
+                                "window": {"documents": [-1, 0]},
+                            }
+                        },
+                    }
+                }
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[
+            {"_id": 1, "partition": "A", "s": "10", "r": ["10"]},
+            {"_id": 2, "partition": "A", "s": "9", "r": ["9", "10"]},
+            {"_id": 3, "partition": "A", "s": "100", "r": ["9", "100"]},
+        ],
+        msg="$minN in a window should compare strings with the numericOrdering collation",
+    ),
+    CommandTestCase(
+        "window_minN_whole",
+        docs=NUMERIC_ORDERING_DOCS,
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "partitionBy": "$partition",
+                        "sortBy": {"_id": 1},
+                        "output": {
+                            "r": {
+                                "$minN": {"n": 2, "input": "$s"},
+                                "window": {"documents": ["unbounded", "unbounded"]},
+                            }
+                        },
+                    }
+                }
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[
+            {"_id": 1, "partition": "A", "s": "10", "r": ["9", "10"]},
+            {"_id": 2, "partition": "A", "s": "9", "r": ["9", "10"]},
+            {"_id": 3, "partition": "A", "s": "100", "r": ["9", "10"]},
+        ],
+        msg="$minN in a window should compare strings with the numericOrdering collation",
+    ),
+    CommandTestCase(
+        "window_maxN_sliding",
+        docs=NUMERIC_ORDERING_DOCS,
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "partitionBy": "$partition",
+                        "sortBy": {"_id": 1},
+                        "output": {
+                            "r": {
+                                "$maxN": {"n": 2, "input": "$s"},
+                                "window": {"documents": [-1, 0]},
+                            }
+                        },
+                    }
+                }
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[
+            {"_id": 1, "partition": "A", "s": "10", "r": ["10"]},
+            {"_id": 2, "partition": "A", "s": "9", "r": ["10", "9"]},
+            {"_id": 3, "partition": "A", "s": "100", "r": ["100", "9"]},
+        ],
+        msg="$maxN in a window should compare strings with the numericOrdering collation",
+    ),
+    CommandTestCase(
+        "window_maxN_whole",
+        docs=NUMERIC_ORDERING_DOCS,
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "partitionBy": "$partition",
+                        "sortBy": {"_id": 1},
+                        "output": {
+                            "r": {
+                                "$maxN": {"n": 2, "input": "$s"},
+                                "window": {"documents": ["unbounded", "unbounded"]},
+                            }
+                        },
+                    }
+                }
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[
+            {"_id": 1, "partition": "A", "s": "10", "r": ["100", "10"]},
+            {"_id": 2, "partition": "A", "s": "9", "r": ["100", "10"]},
+            {"_id": 3, "partition": "A", "s": "100", "r": ["100", "10"]},
+        ],
+        msg="$maxN in a window should compare strings with the numericOrdering collation",
+    ),
+]
+
 COLLATION_AGGREGATE_WINDOW_TESTS: list[CommandTestCase] = (
     COLLATION_SET_WINDOW_FIELDS_TESTS
     + COLLATION_DENSE_RANK_TESTS
     + COLLATION_FILL_DENSIFY_TESTS
     + COLLATION_WINDOW_FUNCTION_TESTS
+    + COLLATION_WINDOW_NUMERIC_ORDERING_TESTS
 )
 
 
