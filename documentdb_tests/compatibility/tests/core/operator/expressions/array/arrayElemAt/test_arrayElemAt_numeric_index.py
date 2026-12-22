@@ -5,11 +5,17 @@ Tests various numeric types (Int64, double, Decimal128) and edge cases
 like negative zero and Decimal128 scientific notation as index values.
 """
 
+import pytest
 from bson import Decimal128, Int64
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
 )
+from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils import (
+    assert_expression_result,
+    execute_expression_with_insert,
+)
+from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DECIMAL128_NEGATIVE_ZERO,
     DECIMAL128_TRAILING_ZERO,
@@ -154,3 +160,12 @@ NUMERIC_INDEX_TESTS: list[ExpressionTestCase] = [
         msg="$arrayElemAt should accept decimal128 1.00000 as index 1",
     ),
 ]
+
+
+@pytest.mark.parametrize("test", pytest_params(NUMERIC_INDEX_TESTS))
+def test_arrayElemAt_numeric_index(collection, test):
+    """Test $arrayElemAt with int64, double and Decimal128 indexes."""
+    result = execute_expression_with_insert(collection, test.expression, test.doc)
+    assert_expression_result(
+        result, expected=test.expected, error_code=test.error_code, msg=test.msg
+    )
