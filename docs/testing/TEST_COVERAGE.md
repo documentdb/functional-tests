@@ -282,6 +282,19 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
 
 **Examples**: start and end of `$indexOfBytes`.
 
+**Rule 8**: An operator that takes a specification object must be tested with each way the specification can be malformed, one case per way.
+
+**Specification Cases**:
+- **Not an object**: a scalar, a string and an array in place of the object
+- **Unknown field**: one extra field next to the valid fields
+- **Each required field missing**, one case per field
+
+**Examples**: `$zip`; `$sortArray`.
+
+**Rule 9**: A string argument that the operator parses as a name must be tested with an embedded NUL (`\x00`) character, and the case must be rejected. This applies only to arguments parsed as names, not to every operator that accepts a field path.
+
+**Examples**: the `as` of `$map` and `$filter`; the `field` of `$setField` and `$unsetField`; a `$$` variable reference inside `$let`.
+
 ---
 
 ### 5. Date Arithmetic Coverage
@@ -421,6 +434,10 @@ For each invalid_type in [string, object, array, ...]:
 	   - Basic, compound key, array, sparse, text, and hashed indexes
 	 - If no index is used, the field is absent.
 	 
+	 **argument validation**
+	 - A non-string argument (for example `1`) is rejected.
+	 - A string that names no metadata field is rejected.
+	 
 	 ---
 	
 
@@ -467,6 +484,7 @@ For each invalid_type in [string, object, array, ...]:
 - Test interactions where ordering affects results or where adjacent stages compose non-obviously (e.g., optimization coalescence, count-modifying vs non-count-modifying intervening stages, additive vs min-taking consecutive stages)
 - Cover common multi-stage usage patterns for the stage under test
 - When an adjacent pair is merged by the optimizer (for example `$lookup` followed by `$unwind`), test each option of the absorbed stage on the merged pair, including the unmatched case with `preserveNullAndEmptyArrays` and the array-index output for it (`null`), and an output path that collides with an existing field
+- When a `$match` follows a reshaping stage, test a predicate on a field the stage writes, one on a field it does not write, both mixed under `$or`, `$nor` and `$and`, a predicate on a child path of a written field, and one on a path with a numeric component, because each part may be evaluated on a different side of the stage and the result must not change. For `$unwind`, `$lookup`, `$graphLookup` and `$unionWith`, test a predicate on a written and on an unwritten field
 
 **Out of Scope**:
 - Cross-cutting concerns (views, capped collections, timeseries) belong in their own directories
@@ -514,6 +532,8 @@ For each invalid_type in [string, object, array, ...]:
 **Stages with a match expression**:
 - `$match`, `$lookup` subpipeline
 
+**Operand order**: when a filter `$expr` compares an indexed field with a constant, test `$gt`, `$gte`, `$lt` and `$lte` with the constant (and `null`) on the left as well as on the right, because a rewrite into an index bound must flip the operator and the result must not change
+
 ---
 
 ### 18. Accumulator Coverage
@@ -538,6 +558,9 @@ For each invalid_type in [string, object, array, ...]:
 
   - For order-dependent accumulators, tests asserting a specific result must include a preceding `$sort`. Tests without `$sort` are flaky. (e.g. $first)
   - For order-independent accumulators, the result must be the same regardless of input order. Verify this by running the same input twice with different `$sort` directions and asserting identical results.
+
+  **Result Size Limit**:
+  `$topN` and `$bottomN` in `$group` whose result grows past the accumulator memory limit fail with error 146; `allowDiskUse` does not avoid it. In `$setWindowFields`, `$push`, `$topN` and `$bottomN` fail with error 146 past the memory limit, and with error 10334 when the result fits the memory limit but the output document exceeds the 16 MB BSON limit; test both. Build the input from few documents and a large value so the data stays small and the result is large.
 
   **Numeric Accumulators with Non-Numeric or Non-Finite Values**:
   - A numeric accumulator (`$sum`, `$avg`) skips non-numeric values in any position. Test one after each running-total type (long, double, Decimal128) and one before the first number.
@@ -656,6 +679,12 @@ Positional `$` is also tested on a dotted path whose array sits above another ar
 - **Rank operators** ($rank, $denseRank, $documentNumber): no expression input, no numeric precision or non-numeric handling tests. Takes empty object only (`$rank: {}`) — verify non-empty object, field path string, and other non-empty values are rejected with correct error. Core dimension is **tie handling** — no ties, all ties, partial ties at beginning/middle/end, multi-field sortBy tie-breaking. $rank skips positions after ties (1,1,3); $denseRank does not (1,1,2); $documentNumber assigns unique positions regardless (1,2,3).
 
 - **N-parameter operators** ($firstN, $lastN, $topN, $bottomN, $minN, $maxN): test `n`=1, `n`=partition-size, `n`>partition-size (returns all available), `n`=0 (error or empty per spec), invalid `n` (negative, fractional, string, null → error codes). For $top/$topN/$bottom/$bottomN, also test the operator's own `sortBy` and `output` parameters.
+
+- **Constant output expression** (`$topN`, `$bottomN` in `$group` and `$setWindowFields`; `$top`, `$bottom` in `$setWindowFields`): besides field references, test a constant expression (string literal, `{$literal: x}`) for `output`. `$topN`/`$bottomN` return the constant once per document in the frame or group (at most `n`) and `[]` for an empty frame; `$top`/`$bottom` return the constant itself and `null` for an empty frame.
+
+- **Elements leaving a removable frame** (operators updated incrementally for sliding frames: `$push`, `$first`, `$min`, `$max`, `$median`, `$percentile`, `$topN`, `$bottomN`): on a sliding frame such as `[-1, 0]`, test a leaving value that is a normal value, null and missing. Compare with the whole-partition result of the same operator where they must agree.
+
+- **Multi-key `sortBy` in `$topN`/`$bottomN`**: test ties on the leading key resolved by a later key, and `{$meta: "textScore"}` as a sort key (after `$match` with `$text`), in both `$group` and `$setWindowFields`; in `$group` also test ties on every key.
 
 - **Multi-expression operators** ($covariancePop, $covarianceSamp): take two expressions `["$x", "$y"]`. Test null/missing/type-mixing per expression position independently. $covarianceSamp with single element → null (N-1 divisor).
 
@@ -848,7 +877,9 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Double precision boundaries**: `DOUBLE_NEAR_MAX`, `DOUBLE_MIN_SUBNORMAL`, `DOUBLE_NEAR_MIN` (if accepts double)
 - [ ] **Change stream event**: emission, non-emission, gating options, event shape, payload fidelity, scope and resumption, collection variants (if change stream event)
 - [ ] **Index key order**: options read in an index's key order tested on each compound key-direction combination (§24)
+- [ ] **Multi-index plans**: when a filter can be answered by combining indexes, test the result with those indexes present: an AND of predicates on two separately indexed fields, an `$or` with an index per arm, an `$or` arm that only a partial index's filter matches, and an `$or` arm with `$ne`, `$nin`, `$type` or `$regex` on an indexed field; assert returned documents only, never plan stage names
 - [ ] **Access-path-dependent results**: when a command can be served from an index alone or from the documents and the answers can differ (absent field as null, key order), test the index-served shape (every filter, sort and projection field in one non-multikey index, `_id` excluded) and its fetch counterpart (one field outside the index, or a multikey index); assert returned documents only, never plan stage names; when key order is the difference, compare with an order-sensitive assertion (the default document comparison ignores field order)
+- [ ] **Index-choice independence**: when several access paths (indexes, index combinations, or a collection scan) can serve one filter, test once for each way they can be combined that the result equals the collection-scan answer; sort by `_id` or compare as a set, and assert returned documents only, never plan stage names
 
 ---
 
