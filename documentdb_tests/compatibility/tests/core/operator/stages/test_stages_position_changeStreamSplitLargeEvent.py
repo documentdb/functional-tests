@@ -64,3 +64,30 @@ def test_changeStreamSplitLargeEvent_position(
         msg=test.msg,
         raw_res=True,
     )
+
+
+# Property [View Definition]: $changeStreamSplitLargeEvent in a view definition
+# is rejected.
+def test_changeStreamSplitLargeEvent_in_view_definition(collection):
+    """Test $changeStreamSplitLargeEvent in a view definition is rejected."""
+    collection.insert_one({"_id": 1})
+    view_name = f"{collection.name}_split_view"
+    collection.database.drop_collection(view_name)
+
+    try:
+        result = execute_command(
+            collection,
+            {
+                "create": view_name,
+                "viewOn": collection.name,
+                "pipeline": [{"$changeStreamSplitLargeEvent": {}}],
+            },
+        )
+    finally:
+        collection.database.drop_collection(view_name)
+
+    assertResult(
+        result,
+        error_code=ILLEGAL_OPERATION_ERROR,
+        msg="$changeStreamSplitLargeEvent in a view definition should be rejected",
+    )
