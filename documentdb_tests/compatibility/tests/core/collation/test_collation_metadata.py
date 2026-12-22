@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+from typing import Any
+
 import pytest
 from pymongo import IndexModel
 
+from documentdb_tests.compatibility.tests.changeStreams.utils.change_stream import (
+    collect_until_marker,
+    open_change_stream,
+)
 from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
     CommandContext,
     CommandTestCase,
 )
-from documentdb_tests.framework.assertions import assertResult
+from documentdb_tests.framework.assertions import assertProperties, assertResult
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
-from documentdb_tests.framework.property_checks import Eq
+from documentdb_tests.framework.property_checks import Eq, Len, NotExists
 from documentdb_tests.framework.target_collection import CustomCollection
+from documentdb_tests.framework.test_case import BaseTestCase
 
 # Property [ListCollections Reports Full Collation]: listCollections reports the
 # complete collation document including all specified options, not just locale.
@@ -128,3 +136,72 @@ def test_collation_metadata(database_client, collection, test):
         msg=test.msg,
         raw_res=True,
     )
+
+
+@dataclass(frozen=True)
+class CreateEventCollationTestCase(BaseTestCase):
+    """A createCollection command whose create change event is read from a database stream.
+
+    Attributes:
+        options: Extra options of the create command
+    """
+
+    options: dict[str, Any] = field(default_factory=dict)
+
+
+# Property [Create Event Reports Collation]: the create change event reports the collation of the
+# new collection, fully expanded, in operationDescription.collation and on the _id index, and
+# reports neither when the collection has no collation.
+COLLATION_CREATE_EVENT_TESTS: list[CreateEventCollationTestCase] = [
+    CreateEventCollationTestCase(
+        "create_event_collation_expanded",
+        options={"collation": {"locale": "de"}},
+        expected={
+            "creates": Len(1),
+            "creates.0.operationDescription.collation.locale": Eq("de"),
+            "creates.0.operationDescription.collation.strength": Eq(3),
+            "creates.0.operationDescription.idIndex.collation.locale": Eq("de"),
+        },
+        msg="Should report the expanded collation on the create event and its _id index",
+    ),
+    CreateEventCollationTestCase(
+        "create_event_collation_non_default_options",
+        options={"collation": {"locale": "es", "strength": 2, "numericOrdering": True}},
+        expected={
+            "creates": Len(1),
+            "creates.0.operationDescription.collation.strength": Eq(2),
+            "creates.0.operationDescription.collation.numericOrdering": Eq(True),
+            "creates.0.operationDescription.idIndex.collation.strength": Eq(2),
+        },
+        msg="Should report the non-default collation options on the create event",
+    ),
+    CreateEventCollationTestCase(
+        "create_event_without_collation",
+        expected={
+            "creates": Len(1),
+            "creates.0.operationDescription.collation": NotExists(),
+            "creates.0.operationDescription.idIndex.collation": NotExists(),
+            "creates.0.operationDescription.idIndex.name": Eq("_id_"),
+        },
+        msg="Should report only the _id index when the collection has no collation",
+    ),
+]
+
+
+@pytest.mark.requires(change_streams=True)
+@pytest.mark.parametrize("test", pytest_params(COLLATION_CREATE_EVENT_TESTS))
+def test_collation_create_event(collection, test: CreateEventCollationTestCase):
+    """Test the create change event reports the collation the collection was created with."""
+    marker = collection.database[f"{collection.name}_marker"]
+    execute_command(collection, {"create": marker.name})
+    with open_change_stream(collection, scope="database") as stream:
+        execute_command(collection, {"create": collection.name, **test.options})
+        events = collect_until_marker(stream, marker)
+    result = {
+        "creates": [
+            e
+            for e in events
+            if e["operationType"] == "create" and e["ns"]["coll"] == collection.name
+        ]
+    }
+    assertProperties(result, test.expected, msg=test.msg, raw_res=True)
