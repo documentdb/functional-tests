@@ -21,7 +21,15 @@ D2: list[dict[str, Any]] = [
 ]
 S5: list[dict[str, Any]] = [{"_id": i, "x": i} for i in range(1, 6)]
 W_DOCS: list[dict[str, Any]] = [{**d, "w": True} if d["x"] == 2 else d for d in D2]
-SPARSE_DOCS: list[dict[str, Any]] = D2 + [{"_id": 101, "x": 1}, {"_id": 102, "x": 2}]
+SPARSE_DOCS: list[dict[str, Any]] = D2 + [
+    {"_id": 101, "x": 1},
+    {"_id": 102, "x": 2},
+    {"_id": 103},
+    {"_id": 104, "z": 1},
+]
+ABSENT_KEY_DOCS: list[dict[str, Any]] = [{"_id": i, "x": i, "z": 10 * i} for i in range(1, 6)] + [
+    {"_id": 6, "z": 60}
+]
 
 # Property [Bounds With Other Options]: the bounds select documents, then the other option applies.
 BOUNDS_WITH_OTHER_OPTIONS_TESTS: list[CommandTestCase] = [
@@ -206,6 +214,40 @@ BOUNDS_WITH_OTHER_OPTIONS_TESTS: list[CommandTestCase] = [
         msg="A projection of only the index key should return the bounded keys.",
     ),
     CommandTestCase(
+        "covered_absent_key",
+        docs=ABSENT_KEY_DOCS,
+        indexes=[IndexModel([("x", 1)])],
+        command=lambda ctx: {
+            "find": ctx.collection,
+            "projection": {"_id": 0, "x": 1},
+            "hint": {"x": 1},
+            "min": {"x": None},
+            "max": {"x": 3},
+        },
+        expected=[{"x": None}, {"x": 1}, {"x": 2}],
+        msg=(
+            "A projection of only the index key should return an absent key as the null "
+            "the index holds."
+        ),
+    ),
+    CommandTestCase(
+        "fetch_absent_key",
+        docs=ABSENT_KEY_DOCS,
+        indexes=[IndexModel([("x", 1)])],
+        command=lambda ctx: {
+            "find": ctx.collection,
+            "projection": {"_id": 0, "x": 1, "z": 1},
+            "hint": {"x": 1},
+            "min": {"x": None},
+            "max": {"x": 3},
+        },
+        expected=[{"z": 60}, {"x": 1, "z": 10}, {"x": 2, "z": 20}],
+        msg=(
+            "A projection with a field outside the index should leave an absent key out "
+            "of the document."
+        ),
+    ),
+    CommandTestCase(
         "covered_mixed",
         docs=D2,
         indexes=[IndexModel([("x", 1), ("y", -1)])],
@@ -301,10 +343,11 @@ BOUNDS_WITH_OTHER_OPTIONS_TESTS: list[CommandTestCase] = [
         command=lambda ctx: {
             "find": ctx.collection,
             "hint": {"x": 1, "y": 1},
-            "min": {"x": 1, "y": 1},
+            "min": {"x": None, "y": None},
             "max": {"x": 3, "y": 3},
         },
         expected=[
+            {"_id": 101, "x": 1},
             {"_id": 11, "x": 1, "y": 1},
             {"_id": 12, "x": 1, "y": 2},
             {"_id": 13, "x": 1, "y": 3},
@@ -315,7 +358,10 @@ BOUNDS_WITH_OTHER_OPTIONS_TESTS: list[CommandTestCase] = [
             {"_id": 31, "x": 3, "y": 1},
             {"_id": 32, "x": 3, "y": 2},
         ],
-        msg="Bounds on a sparse index should return the indexed documents between them.",
+        msg=(
+            "Bounds from null on a sparse index should skip the documents with neither key "
+            "and return the indexed documents between them."
+        ),
     ),
     CommandTestCase(
         "absent_collection",
