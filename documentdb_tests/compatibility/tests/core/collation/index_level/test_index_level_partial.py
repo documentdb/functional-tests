@@ -86,6 +86,35 @@ COLLATION_PARTIAL_INDEX_TESTS: list[CommandTestCase] = [
         expected=[{"_id": 1, "x": "apple", "status": "Active"}],
         msg="find with matching collation should use partial index for case-insensitive match",
     ),
+    CommandTestCase(
+        "collated_partial_or_filter_index_with_simple_collation_query",
+        indexes=[
+            IndexModel(
+                [("a", 1)],
+                name="a_part",
+                partialFilterExpression={"$or": [{"a": {"$gt": 0}}, {"a": {"$gt": ""}}]},
+                collation={"locale": "en", "strength": 2},
+            ),
+            IndexModel([("a", -1)], name="a_desc"),
+            IndexModel([("a", 1), ("b", 1)], name="a_b"),
+        ],
+        docs=[
+            {"_id": 1, "a": "x"},
+            {"_id": 2, "a": "X"},
+            {"_id": 3, "a": 4},
+            {"_id": 4, "a": -1},
+        ],
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [{"$match": {"a": {"$in": ["x", 4]}}}, {"$sort": {"_id": 1}}],
+            "cursor": {},
+        },
+        expected=[{"_id": 1, "a": "x"}, {"_id": 3, "a": 4}],
+        msg=(
+            "Should return the collection-scan result for a collated partial index with an "
+            "$or filter over numbers and strings, queried with the simple collation"
+        ),
+    ),
 ]
 
 

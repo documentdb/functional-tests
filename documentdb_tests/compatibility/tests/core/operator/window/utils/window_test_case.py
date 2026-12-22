@@ -18,6 +18,8 @@ class WindowTestCase(BaseTestCase):
     sort_by: dict[str, Any] = field(default_factory=lambda: {"_id": 1})
     partition_by: str = "$partition"
     extra_stages: list[dict[str, Any]] | None = None
+    expression: Any = "$value"
+    ignore_order_in: list[str] | None = None
 
 
 BASIC_DOCS: list[dict[str, Any]] = [
