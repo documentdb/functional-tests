@@ -343,7 +343,82 @@ INDEXOFBYTES_CASE_SENSITIVITY_TESTS: list[IndexOfBytesTest] = [
 ]
 
 
-INDEXOFBYTES_ENCODING_ALL_TESTS = INDEXOFBYTES_ENCODING_TESTS + INDEXOFBYTES_CASE_SENSITIVITY_TESTS
+# Property [Multi-Byte Boundaries]: an index inside a multi-byte character is rounded to a
+# character boundary when the searched string is that character.
+INDEXOFBYTES_MULTI_BYTE_BOUNDARY_TESTS: list[IndexOfBytesTest] = [
+    IndexOfBytesTest(
+        "boundary_start_inside_two_byte_char",
+        args=["café", "é", 4],
+        expected=-1,
+        msg="$indexOfBytes should return -1 for a start index inside a two-byte character",
+    ),
+    IndexOfBytesTest(
+        "boundary_start_at_two_byte_char",
+        args=["café", "é", 3],
+        expected=3,
+        msg="$indexOfBytes should return 3 for a start index at the start of a two-byte character",
+    ),
+    IndexOfBytesTest(
+        "boundary_end_inside_two_byte_char",
+        args=["café", "é", 0, 4],
+        expected=-1,
+        msg="$indexOfBytes should return -1 for an end index inside a two-byte character",
+    ),
+    IndexOfBytesTest(
+        "boundary_end_before_two_byte_char",
+        args=["café", "é", 0, 3],
+        expected=-1,
+        msg="$indexOfBytes should return -1 for an end index at the start of a two-byte character",
+    ),
+    IndexOfBytesTest(
+        "boundary_start_and_end_inside_two_byte_char",
+        args=["café", "é", 1, 4],
+        expected=-1,
+        msg=(
+            "$indexOfBytes should return -1 for a start index at an ASCII byte and an end "
+            "index inside a two-byte character"
+        ),
+    ),
+    IndexOfBytesTest(
+        "boundary_start_inside_three_byte_char",
+        args=["日本語", "本", 2],
+        expected=3,
+        msg="$indexOfBytes should return 3 for a start index inside a three-byte character",
+    ),
+    IndexOfBytesTest(
+        "boundary_start_after_first_three_byte_char",
+        args=["日本語", "本", 1],
+        expected=3,
+        msg="$indexOfBytes should return 3 for a start index inside the first three-byte character",
+    ),
+    IndexOfBytesTest(
+        "boundary_end_inside_three_byte_char",
+        args=["日本語", "本", 0, 5],
+        expected=-1,
+        msg="$indexOfBytes should return -1 for an end index inside a three-byte character",
+    ),
+    IndexOfBytesTest(
+        "boundary_start_and_end_inside_three_byte_chars",
+        args=["日本語", "語", 4, 7],
+        expected=-1,
+        msg="$indexOfBytes should return -1 for start and end indexes inside three-byte characters",
+    ),
+    IndexOfBytesTest(
+        "boundary_empty_search_at_end_inside_char",
+        args=["café", "", 4],
+        expected=4,
+        msg=(
+            "$indexOfBytes should return 4 for an empty search string with a start index inside a "
+            "two-byte character"
+        ),
+    ),
+]
+
+INDEXOFBYTES_ENCODING_ALL_TESTS = (
+    INDEXOFBYTES_ENCODING_TESTS
+    + INDEXOFBYTES_CASE_SENSITIVITY_TESTS
+    + INDEXOFBYTES_MULTI_BYTE_BOUNDARY_TESTS
+)
 
 
 @pytest.mark.parametrize("test_case", pytest_params(INDEXOFBYTES_ENCODING_ALL_TESTS))
