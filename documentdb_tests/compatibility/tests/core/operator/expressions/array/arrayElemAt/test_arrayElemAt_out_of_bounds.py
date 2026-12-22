@@ -5,11 +5,17 @@ Tests that $arrayElemAt returns no result (missing) when the index
 exceeds array bounds in either direction.
 """
 
+import pytest
 from bson import Decimal128
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
 )
+from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils import (
+    execute_expression_with_insert,
+)
+from documentdb_tests.framework.assertions import assertSuccess
+from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import INT32_MAX, INT32_MIN
 
 # Property [Out Of Bounds]: $arrayElemAt returns no value when the index is out of bounds.
@@ -99,3 +105,10 @@ OUT_OF_BOUNDS_TESTS: list[ExpressionTestCase] = [
         msg="$arrayElemAt should return no result for Decimal128 negative OOB",
     ),
 ]
+
+
+@pytest.mark.parametrize("test", pytest_params(OUT_OF_BOUNDS_TESTS))
+def test_arrayElemAt_out_of_bounds(collection, test):
+    """Test $arrayElemAt returns no value for an index outside the array."""
+    result = execute_expression_with_insert(collection, test.expression, test.doc)
+    assertSuccess(result, test.expected, msg=test.msg)
