@@ -14,6 +14,11 @@ from bson import Binary, Int64, MaxKey, MinKey, ObjectId, Regex, Timestamp
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
 )
+from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils import (
+    assert_expression_result,
+    execute_expression_with_insert,
+)
+from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DECIMAL128_INFINITY,
     DECIMAL128_NAN,
@@ -155,3 +160,12 @@ ELEMENT_TYPE_TESTS: list[ExpressionTestCase] = [
         msg="$arrayElemAt should return element from mixed special values array",
     ),
 ]
+
+
+@pytest.mark.parametrize("test", pytest_params(ELEMENT_TYPE_TESTS))
+def test_arrayElemAt_element_types(collection, test):
+    """Test $arrayElemAt returns elements of every BSON type unchanged."""
+    result = execute_expression_with_insert(collection, test.expression, test.doc)
+    assert_expression_result(
+        result, expected=test.expected, error_code=test.error_code, msg=test.msg
+    )
