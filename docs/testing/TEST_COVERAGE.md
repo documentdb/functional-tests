@@ -466,6 +466,7 @@ For each invalid_type in [string, object, array, ...]:
 - Primary operation on basic input
 - Empty input and non-existent collection both produce correct output without error
 - Works as the sole pipeline stage
+- Documented size thresholds: when a stage's documentation says it switches algorithm by input size or by the ratio of a parameter to the input size (for example `$sample` below 5% of a collection of more than 100 documents), test the primary operation on each side of the threshold, with a collection large enough to reach the small-ratio side; assert the documented result only (count, distinct documents, documents from the input), never plan stage names
 
 **Parameter Validation**:
 - Test every BSON type against the parameter. Numeric stages (`$limit`, `$skip`, `$sample`) accept int32, int64, whole-number double, whole-number Decimal128. Document stages (`$match`, `$project`, `$group`, `$set`) reject non-documents. String stages (`$count`, `$unwind`) reject non-strings.
