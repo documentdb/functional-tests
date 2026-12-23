@@ -7,7 +7,7 @@ Tests non-numeric types for start, end, and step positions.
 from datetime import datetime, timezone
 
 import pytest
-from bson import Binary, MaxKey, MinKey, ObjectId, Regex, Timestamp
+from bson import Binary, Code, MaxKey, MinKey, ObjectId, Regex, Timestamp
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
@@ -109,6 +109,13 @@ NON_NUMERIC_START_TESTS: list[ExpressionTestCase] = [
         error_code=RANGE_START_NOT_INT32_ERROR,
         msg="$range should reject timestamp start",
     ),
+    ExpressionTestCase(
+        "javascript_start",
+        doc={"start": Code("x"), "end": 5},
+        expression={"$range": ["$start", "$end"]},
+        error_code=RANGE_START_NOT_INT32_ERROR,
+        msg="$range should reject javascript start",
+    ),
 ]
 
 # Property [Non-Numeric End]: $range rejects non-numeric types for end.
@@ -197,6 +204,13 @@ NON_NUMERIC_END_TESTS: list[ExpressionTestCase] = [
         error_code=RANGE_END_NOT_NUMERIC_ERROR,
         msg="$range should reject timestamp end",
     ),
+    ExpressionTestCase(
+        "javascript_end",
+        doc={"start": 0, "end": Code("x")},
+        expression={"$range": ["$start", "$end"]},
+        error_code=RANGE_END_NOT_NUMERIC_ERROR,
+        msg="$range should reject javascript end",
+    ),
 ]
 
 # Property [Non-Numeric Step]: $range rejects non-numeric types for step.
@@ -277,6 +291,13 @@ NON_NUMERIC_STEP_TESTS: list[ExpressionTestCase] = [
         expression={"$range": ["$start", "$end", "$step"]},
         error_code=RANGE_STEP_NOT_NUMERIC_ERROR,
         msg="$range should reject timestamp step",
+    ),
+    ExpressionTestCase(
+        "javascript_step",
+        doc={"start": 0, "end": 5, "step": Code("x")},
+        expression={"$range": ["$start", "$end", "$step"]},
+        error_code=RANGE_STEP_NOT_NUMERIC_ERROR,
+        msg="$range should reject javascript step",
     ),
 ]
 

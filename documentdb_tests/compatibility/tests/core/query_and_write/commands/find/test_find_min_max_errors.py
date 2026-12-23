@@ -1,5 +1,5 @@
 """Tests for find min and max errors: the hint requirement, bound document type and keys,
-bound order, collation and views."""
+bound order, collation (with the simple collation accepted on a plain index) and views."""
 
 from __future__ import annotations
 
