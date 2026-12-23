@@ -11,7 +11,15 @@ from documentdb_tests.compatibility.tests.core.indexes.commands.utils.index_test
     IndexTestCase,
     index_created_response,
 )
-from documentdb_tests.framework.assertions import assertSuccessPartial
+from documentdb_tests.framework.assertions import (
+    assertFailureCode,
+    assertSuccess,
+    assertSuccessPartial,
+)
+from documentdb_tests.framework.error_codes import (
+    INDEX_OPTIONS_CONFLICT_ERROR,
+    TYPE_MISMATCH_ERROR,
+)
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 
@@ -357,6 +365,27 @@ OPTIONS_TESTS: list[IndexTestCase] = [
         indexes=({"key": {"a": 1}, "name": "a_cu", "unique": True, "collation": {"locale": "en"}},),
         msg="Collation + unique should succeed",
     ),
+    IndexTestCase(
+        id="background_true_existing_collection",
+        doc=({"_id": 1, "a": 1}, {"_id": 2, "a": 2}),
+        indexes=({"key": {"a": 1}, "name": "a_bg", "background": True},),
+        msg="Background build on a collection with documents should succeed",
+    ),
+    IndexTestCase(
+        id="unique_on_2dsphere_accepted",
+        indexes=({"key": {"loc": "2dsphere"}, "name": "loc_unique", "unique": True},),
+        msg="Unique on a 2dsphere index should succeed",
+    ),
+    IndexTestCase(
+        id="sparse_on_text_accepted",
+        indexes=({"key": {"a": "text"}, "name": "a_text_sparse", "sparse": True},),
+        msg="Sparse on a text index should succeed",
+    ),
+    IndexTestCase(
+        id="unique_on_text_accepted",
+        indexes=({"key": {"a": "text"}, "name": "a_text_unique", "unique": True},),
+        msg="Unique on a text index should succeed",
+    ),
 ]
 
 
@@ -373,6 +402,69 @@ def test_createIndexes_options(collection, test):
         },
     )
     assertSuccessPartial(result, index_created_response(), test.msg)
+
+
+BACKGROUND_ERROR_TESTS: list[IndexTestCase] = [
+    IndexTestCase(
+        id="background_word_value_rejected",
+        doc=({"_id": 1, "a": 1},),
+        indexes=({"key": {"a": 1}, "name": "a_bg", "background": "hello"},),
+        error_code=TYPE_MISMATCH_ERROR,
+        msg="String background should fail with a type mismatch",
+    ),
+    IndexTestCase(
+        id="background_one_same_key_other_name_rejected",
+        doc=({"_id": 1, "z": 1},),
+        setup_indexes=[{"key": {"z": 1}, "name": "z_first"}],
+        indexes=({"key": {"z": 1}, "name": "z_second", "background": 1},),
+        error_code=INDEX_OPTIONS_CONFLICT_ERROR,
+        msg="Same key under another name should fail when background is an integer",
+    ),
+    IndexTestCase(
+        id="background_fractional_same_key_other_name_rejected",
+        doc=({"_id": 1, "z": 1},),
+        setup_indexes=[{"key": {"z": 1}, "name": "z_first"}],
+        indexes=({"key": {"z": 1}, "name": "z_second", "background": 1.7},),
+        error_code=INDEX_OPTIONS_CONFLICT_ERROR,
+        msg="Same key under another name should fail when background is a double",
+    ),
+]
+
+
+@pytest.mark.parametrize("test", pytest_params(BACKGROUND_ERROR_TESTS))
+def test_createIndexes_background_errors(collection, test):
+    """Test createIndexes rejects invalid background values."""
+    collection.insert_many(list(test.doc))
+    if test.setup_indexes:
+        execute_command(
+            collection,
+            {"createIndexes": collection.name, "indexes": list(test.setup_indexes)},
+        )
+    result = execute_command(
+        collection,
+        {"createIndexes": collection.name, "indexes": list(test.indexes)},
+    )
+    assertFailureCode(result, test.error_code, test.msg)
+
+
+def test_createIndexes_background_unique_duplicates_leaves_no_index(collection):
+    """Test a failed unique background build leaves only the _id index."""
+    collection.insert_many([{"_id": 1, "a": 1}, {"_id": 2, "a": 1}])
+    execute_command(
+        collection,
+        {
+            "createIndexes": collection.name,
+            "indexes": [{"key": {"a": 1}, "name": "a_unique", "unique": True, "background": True}],
+        },
+    )
+    listed = execute_command(collection, {"listIndexes": collection.name})
+    assertSuccess(
+        listed,
+        ["_id_"],
+        msg="Failed build should leave only the _id index",
+        raw_res=True,
+        transform=lambda r: [spec["name"] for spec in r["cursor"]["firstBatch"]],
+    )
 
 
 def test_createIndexes_sparse_unique_missing_field_no_dup(collection):
