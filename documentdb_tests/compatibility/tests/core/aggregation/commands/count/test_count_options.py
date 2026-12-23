@@ -83,6 +83,16 @@ COUNT_WRITE_CONCERN_REJECTION_TESTS: list[CommandTestCase] = [
         error_code=INVALID_OPTIONS_ERROR,
         msg="count should reject writeConcern as unsupported",
     ),
+    CommandTestCase(
+        "writeconcern_w_unknown_tag",
+        docs=[{"_id": 1}],
+        command=lambda ctx: {
+            "count": ctx.collection,
+            "writeConcern": {"w": "no_such_tag"},
+        },
+        error_code=INVALID_OPTIONS_ERROR,
+        msg="count should reject a writeConcern naming an unknown tag as unsupported",
+    ),
 ]
 
 COUNT_OPTIONS_TESTS: list[CommandTestCase] = (

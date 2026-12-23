@@ -886,6 +886,7 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Pipeline contexts**: one test case per operator per context — $project, $addFields, $match+$expr, $group (if expression operator — NOT query operators)
 - [ ] **Collection command core behavior**: success response, non-existent collection, empty collection (if collection command)
 - [ ] **Collection command argument validation**: name type/value, options, unrecognized fields (if collection command)
+- [ ] **Removed and find-only command options**: `find` is sent each option it once took (`maxScan`, `snapshot`), and `count` and `distinct`, which return no cursor, are sent each `find`-only option (the cursor flags, `min`, `max`); each is rejected as an unknown field
 - [ ] **Collection command response structure**: all response fields and types verified (if collection command)
 - [ ] **Collection command variants**: behavior across collection types — regular, capped, views (if collection command)
 - [ ] **$expr in filter/query contexts**: commands with filter (find, update, delete, findAndModify, count, distinct), commands with query (listCollections, listDatabases), stages ($match, $lookup subpipeline) (if expression operator — NOT query operators)
@@ -897,7 +898,7 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Array sort input order**: array-sorting operators tested with 64 or more elements in each input order, with no assertion on the order of equal keys (§26)
 - [ ] **Multi-index plans**: when a filter can be answered by combining indexes, test the result with those indexes present: an AND of predicates on two separately indexed fields, an `$or` with an index per arm, an `$or` arm that only a partial index's filter matches, and an `$or` arm with `$ne`, `$nin`, `$type` or `$regex` on an indexed field; assert returned documents only, never plan stage names
 - [ ] **Access-path-dependent results**: when a command can be served from an index alone or from the documents and the answers can differ (absent field as null, key order), test the index-served shape (every filter, sort and projection field in one non-multikey index, `_id` excluded) and its fetch counterpart (one field outside the index, or a multikey index); assert returned documents only, never plan stage names; when key order is the difference, compare with an order-sensitive assertion (the default document comparison ignores field order)
-- [ ] **Index-choice independence**: when several access paths (indexes, index combinations, or a collection scan) can serve one filter, test once for each way they can be combined that the result equals the collection-scan answer; sort by `_id` or compare as a set, and assert returned documents only, never plan stage names
+- [ ] **Index-choice independence**: when several access paths (indexes, index combinations, or a collection scan) can serve one filter, test once for each way they can be combined that the result equals the collection-scan answer; sort by `_id` or compare as a set, and assert returned documents only, never plan stage names. When no filter can use an index but several indexes' leading keys match the requested sort (a shorter and a longer match, or the same match on a narrower and a wider index), test that the sort order equals the collection-scan order, ending the sort with `_id` so ties are ordered
 
 ---
 
