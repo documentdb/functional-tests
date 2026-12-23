@@ -167,6 +167,35 @@ COLLATION_SORTARRAY_TESTS: list[CommandTestCase] = [
         ],
         msg="$sortArray on objects without collation should use binary field sort",
     ),
+    CommandTestCase(
+        "sortarray_numeric_ordering_whole_documents",
+        docs=[{"_id": 1, "items": [{"k": "10"}, {"k": "2"}]}],
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {"$project": {"sorted": {"$sortArray": {"input": "$items", "sortBy": 1}}}}
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[{"_id": 1, "sorted": [{"k": "2"}, {"k": "10"}]}],
+        msg="$sortArray should order whole documents holding numeric strings by value"
+        " under numericOrdering",
+    ),
+    CommandTestCase(
+        "sortarray_numeric_ordering_by_field",
+        docs=[{"_id": 1, "items": [{"k": "10"}, {"k": "2"}]}],
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {"$project": {"sorted": {"$sortArray": {"input": "$items", "sortBy": {"k": 1}}}}}
+            ],
+            "cursor": {},
+            "collation": {"locale": "en", "numericOrdering": True},
+        },
+        expected=[{"_id": 1, "sorted": [{"k": "2"}, {"k": "10"}]}],
+        msg="$sortArray should order by a numeric string field by value under numericOrdering",
+    ),
 ]
 
 # Property [sortByCount Grouping]: collation affects grouping in $sortByCount
