@@ -1,6 +1,7 @@
 """Tests for partial index creation — valid operators, formats, type filters, and signatures."""
 
 import pytest
+from bson import Timestamp
 
 from documentdb_tests.compatibility.tests.core.indexes.commands.utils.index_test_case import (
     IndexTestCase,
@@ -441,11 +442,138 @@ PARTIAL_COLLECTION_TESTS: list[IndexTestCase] = [
     ),
 ]
 
+PARTIAL_OPERAND_FORMS: list[IndexTestCase] = [
+    IndexTestCase(
+        id="eq_two_element_list_operand_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_eq_array_operand_acc",
+                "partialFilterExpression": {"a": {"$eq": [1, 2]}},
+            },
+        ),
+        msg="Should create partial index with an array operand under $eq",
+    ),
+    IndexTestCase(
+        id="implicit_list_equality_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_implicit_array_equal",
+                "partialFilterExpression": {"a": [1, 2]},
+            },
+        ),
+        msg="Should create partial index with an implicit array equality",
+    ),
+    IndexTestCase(
+        id="lt_list_operand_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_lt_array_operand_acc",
+                "partialFilterExpression": {"a": {"$lt": [1]}},
+            },
+        ),
+        msg="Should create partial index with an array operand under $lt",
+    ),
+    IndexTestCase(
+        id="gt_list_operand_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_gt_array_operand_acc",
+                "partialFilterExpression": {"a": {"$gt": [1]}},
+            },
+        ),
+        msg="Should create partial index with an array operand under $gt",
+    ),
+    IndexTestCase(
+        id="lte_list_operand_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_lte_array_operand_ac",
+                "partialFilterExpression": {"a": {"$lte": [1]}},
+            },
+        ),
+        msg="Should create partial index with an array operand under $lte",
+    ),
+    IndexTestCase(
+        id="gte_list_operand_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_gte_array_operand_ac",
+                "partialFilterExpression": {"a": {"$gte": [1]}},
+            },
+        ),
+        msg="Should create partial index with an array operand under $gte",
+    ),
+    IndexTestCase(
+        id="subdocument_equality_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_subdocument_equality",
+                "partialFilterExpression": {"a": {"b": 1}},
+            },
+        ),
+        msg="Should create partial index with an implicit subdocument equality",
+    ),
+    IndexTestCase(
+        id="eq_subdocument_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_eq_subdocument_accep",
+                "partialFilterExpression": {"a": {"$eq": {"b": 1}}},
+            },
+        ),
+        msg="Should create partial index with a subdocument operand under $eq",
+    ),
+    IndexTestCase(
+        id="epoch_zero_value_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_timestamp_zero_value",
+                "partialFilterExpression": {"a": Timestamp(0, 0)},
+            },
+        ),
+        msg="Should create partial index with an implicit zero timestamp equality",
+    ),
+    IndexTestCase(
+        id="epoch_zero_under_operator_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_timestamp_zero_under",
+                "partialFilterExpression": {"a": {"$eq": Timestamp(0, 0)}},
+            },
+        ),
+        msg="Should create partial index with a zero timestamp under $eq",
+    ),
+    IndexTestCase(
+        id="epoch_zero_in_and_accepted",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_timestamp_zero_in_an",
+                "partialFilterExpression": {
+                    "$and": [{"a": {"$gt": 1}}, {"a": {"$eq": Timestamp(0, 0)}}]
+                },
+            },
+        ),
+        msg="Should create partial index with a zero timestamp inside $and",
+    ),
+]
+
 PARTIAL_CREATE_TESTS = (
     PARTIAL_VALID_OPERATORS
     + PARTIAL_FORMAT_VARIATIONS
     + PARTIAL_TYPE_FILTER_TESTS
     + PARTIAL_COLLECTION_TESTS
+    + PARTIAL_OPERAND_FORMS
 )
 
 
