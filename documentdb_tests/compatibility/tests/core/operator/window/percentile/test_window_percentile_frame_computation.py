@@ -39,6 +39,26 @@ WHOLE_PARTITION_TESTS: list[WindowTestCase] = [
         ],
         msg="$percentile over the whole partition should give the same result on every row",
     ),
+    WindowTestCase(
+        "frame_whole_repeated_values",
+        docs=[
+            {"_id": 1, "partition": "A", "value": 20},
+            {"_id": 2, "partition": "A", "value": 10},
+            {"_id": 3, "partition": "A", "value": 20},
+            {"_id": 4, "partition": "A", "value": 30},
+            {"_id": 5, "partition": "A", "value": 20},
+        ],
+        window={"documents": ["unbounded", "unbounded"]},
+        expression={"input": "$value", "p": [0.5, 0.9], "method": "approximate"},
+        expected=[
+            {"_id": 1, "partition": "A", "value": 20, "result": [20.0, 30.0]},
+            {"_id": 2, "partition": "A", "value": 10, "result": [20.0, 30.0]},
+            {"_id": 3, "partition": "A", "value": 20, "result": [20.0, 30.0]},
+            {"_id": 4, "partition": "A", "value": 30, "result": [20.0, 30.0]},
+            {"_id": 5, "partition": "A", "value": 20, "result": [20.0, 30.0]},
+        ],
+        msg="$percentile over a whole partition of repeated values should repeat them",
+    ),
 ]
 
 # Property [Cumulative Frame]: the frame grows from the first row to the current row.
