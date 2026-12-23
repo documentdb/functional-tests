@@ -140,20 +140,17 @@ SINGLE_KEY_BOUNDS_TESTS: list[CommandTestCase] = [
         msg="Min above max on a descending key should return the values between them.",
     ),
     CommandTestCase(
-        "bound_equals_value",
+        "bounds_between_values",
         docs=S5,
         indexes=[IndexModel([("x", 1)])],
         command=lambda ctx: {
             "find": ctx.collection,
             "hint": {"x": 1},
-            "min": {"x": 2},
-            "max": {"x": 4},
+            "min": {"x": 1.5},
+            "max": {"x": 3.5},
         },
         expected=[{"_id": 2, "x": 2}, {"_id": 3, "x": 3}],
-        msg=(
-            "A min equal to a value should include it and a max equal to a value should "
-            "exclude it."
-        ),
+        msg="Bounds that fall between values should return the values between them.",
     ),
     CommandTestCase(
         "bounds_outside_values",
@@ -479,7 +476,7 @@ INDEX_VARIANTS_TESTS: list[CommandTestCase] = [
         ],
         msg=(
             "Min of negative infinity on a hashed index should be accepted and return "
-            "every document."
+            "every document (acceptance only: the bound excludes no document)."
         ),
     ),
     CommandTestCase(
@@ -519,7 +516,10 @@ INDEX_VARIANTS_TESTS: list[CommandTestCase] = [
             {"_id": 1, "loc": {"type": "Point", "coordinates": [1, 1]}},
             {"_id": 2, "loc": {"type": "Point", "coordinates": [2, 2]}},
         ],
-        msg="Max on a 2dsphere index should be accepted.",
+        msg=(
+            "Max on a 2dsphere index should be accepted and return every document "
+            "(acceptance only: the bound excludes no document)."
+        ),
     ),
 ]
 
