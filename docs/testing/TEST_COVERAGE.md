@@ -886,6 +886,7 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Pipeline contexts**: one test case per operator per context — $project, $addFields, $match+$expr, $group (if expression operator — NOT query operators)
 - [ ] **Collection command core behavior**: success response, non-existent collection, empty collection (if collection command)
 - [ ] **Collection command argument validation**: name type/value, options, unrecognized fields (if collection command)
+- [ ] **Removed and find-only command options**: `find` is sent each option it once took (`maxScan`, `snapshot`), and `count` and `distinct`, which return no cursor, are sent each `find`-only option (the cursor flags, `min`, `max`); each is rejected as an unknown field
 - [ ] **Collection command response structure**: all response fields and types verified (if collection command)
 - [ ] **Collection command variants**: behavior across collection types — regular, capped, views (if collection command)
 - [ ] **$expr in filter/query contexts**: commands with filter (find, update, delete, findAndModify, count, distinct), commands with query (listCollections, listDatabases), stages ($match, $lookup subpipeline) (if expression operator — NOT query operators)
