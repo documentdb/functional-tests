@@ -99,6 +99,10 @@ class ActiveGetMore(LiveState):
         collection.insert_many([{"v": i} for i in range(10)])
 
         comment = self.comment
+        # Set once the find's first batch is back, so the next iteration sends
+        # this cursor's getMore. Waiting on it keeps a getMore of another test
+        # running in parallel from satisfying the currentOp poll below.
+        first_batch_received = threading.Event()
 
         def run() -> None:
             try:
@@ -107,13 +111,18 @@ class ActiveGetMore(LiveState):
                     kwargs["comment"] = comment
                 cursor = collection.find({"$where": "sleep(200) || true"}, batch_size=1, **kwargs)
                 for _ in cursor:
-                    pass
+                    first_batch_received.set()
             except Exception:
-                pass
+                # A failed find has no getMore to wait for; do not hold the test.
+                first_batch_received.set()
 
         thread = threading.Thread(target=run, daemon=True)
         thread.start()
         try:
+            first_batch_received.wait(timeout=10)
+            # Give the getMore sent right after the first batch time to start;
+            # each getMore then runs about 200 ms in the $where sleep.
+            time.sleep(0.05)
             # Wait until the find has issued its first getMore so $currentOp can
             # observe it, rather than relying on a fixed delay.
             self._wait_for_op(collection, "getmore")
