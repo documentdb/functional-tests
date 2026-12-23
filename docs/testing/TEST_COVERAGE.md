@@ -102,6 +102,7 @@ Adding tests for a single feature often requires modifications across multiple d
 - Invalid types (should fail with appropriate error code)
 - Type conversion behavior
 - Type precedence in operations
+- Values echoed in a response (for example `upserted._id` of `update`) keep the BSON type of the value sent, at the top level and nested in a document or array; a second command that echoes the same value (`lastErrorObject.upserted` of `findAndModify`) needs a case for each sub-case, not for every type
 
 ---
 
