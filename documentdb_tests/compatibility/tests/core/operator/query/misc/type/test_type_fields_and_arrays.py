@@ -2,12 +2,12 @@
 Tests for $type query operator with fields and arrays.
 
 Verifies $type behavior with array fields (element-level matching, empty
-arrays, nested arrays), array-of-types arguments, nested field paths
+arrays, nested arrays, minKey and maxKey elements), array-of-types arguments, nested field paths
 via dot notation, and _id field type matching.
 """
 
 import pytest
-from bson import Decimal128, Int64, ObjectId
+from bson import Decimal128, Int64, MaxKey, MinKey, ObjectId
 
 from documentdb_tests.compatibility.tests.core.operator.query.utils.query_test_case import (
     QueryTestCase,
@@ -26,6 +26,14 @@ ARRAY_TYPE_DOCS: list[dict] = [
 ]
 
 OID = ObjectId()
+
+MIN_MAX_KEY_ARRAY_DOCS: list[dict] = [
+    {"_id": 1, "x": ["a", MinKey()]},
+    {"_id": 2, "x": MinKey()},
+    {"_id": 3, "x": ["a", "b"]},
+    {"_id": 4, "x": ["a", MaxKey()]},
+    {"_id": 5, "x": MaxKey()},
+]
 
 ARRAY_BEHAVIOR_TESTS: list[QueryTestCase] = [
     QueryTestCase(
@@ -112,6 +120,20 @@ ARRAY_BEHAVIOR_TESTS: list[QueryTestCase] = [
         doc=[{"_id": 1, "x": [[1, 2]]}, {"_id": 2, "x": "hello"}],
         expected=[],
         msg="$type: 'int' should NOT match array-of-arrays — elements are arrays, not ints",
+    ),
+    QueryTestCase(
+        id="array_holding_minkey_matches_type_minkey",
+        filter={"x": {"$type": "minKey"}},
+        doc=MIN_MAX_KEY_ARRAY_DOCS,
+        expected=[{"_id": 1, "x": ["a", MinKey()]}, {"_id": 2, "x": MinKey()}],
+        msg="$type: 'minKey' should match an array holding a minKey element and a bare minKey",
+    ),
+    QueryTestCase(
+        id="array_holding_maxkey_matches_type_maxkey",
+        filter={"x": {"$type": "maxKey"}},
+        doc=MIN_MAX_KEY_ARRAY_DOCS,
+        expected=[{"_id": 4, "x": ["a", MaxKey()]}, {"_id": 5, "x": MaxKey()}],
+        msg="$type: 'maxKey' should match an array holding a maxKey element and a bare maxKey",
     ),
 ]
 
