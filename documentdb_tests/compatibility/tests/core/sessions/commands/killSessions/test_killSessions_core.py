@@ -75,6 +75,23 @@ KILLSESSIONS_DUPLICATE_TESTS: list[CommandTestCase] = [
     ),
 ]
 
+# Property [Session Identifier uid Accepted]: a session document carrying a
+# uid next to its id is accepted.
+# The reply is checked here; the uid's effect on which session is killed is
+# not part of this case.
+KILLSESSIONS_UID_TESTS: list[CommandTestCase] = [
+    CommandTestCase(
+        "id_with_uid_accepted",
+        command=lambda ctx: {
+            "killSessions": [
+                {"id": Binary(b"\xbe\xef" * 8, subtype=4), "uid": Binary(bytes(range(32)), 0)}
+            ]
+        },
+        expected={"ok": 1.0},
+        msg="killSessions should accept a session document with a uid next to the id",
+    ),
+]
+
 # Property [Large Array]: killSessions handles a large array of session
 # identifiers without error.
 KILLSESSIONS_LARGE_ARRAY_TESTS: list[CommandTestCase] = [
@@ -140,6 +157,7 @@ KILLSESSIONS_ADMIN_DB_TESTS: list[CommandTestCase] = [
 KILLSESSIONS_CORE_TESTS: list[CommandTestCase] = (
     KILLSESSIONS_RANDOM_UUID_TESTS
     + KILLSESSIONS_DUPLICATE_TESTS
+    + KILLSESSIONS_UID_TESTS
     + KILLSESSIONS_LARGE_ARRAY_TESTS
     + KILLSESSIONS_COMMENT_TYPE_TESTS
 )

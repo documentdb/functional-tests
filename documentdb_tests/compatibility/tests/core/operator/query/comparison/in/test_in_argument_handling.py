@@ -77,6 +77,13 @@ SUCCESS_TESTS: list[QueryTestCase] = [
         expected=[{"_id": 1, "x": 50}],
         msg="$in with 100 elements matches correctly",
     ),
+    QueryTestCase(
+        id="unordered_101_elements",
+        filter={"x": {"$in": [(i * 37) % 101 for i in range(101)]}},
+        doc=[{"_id": i, "x": x} for i, x in enumerate([0, 57, 100, 101, -1], start=1)],
+        expected=[{"_id": 1, "x": 0}, {"_id": 2, "x": 57}, {"_id": 3, "x": 100}],
+        msg="$in with 101 unordered elements matches the values in the list",
+    ),
 ]
 
 
