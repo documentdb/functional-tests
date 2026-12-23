@@ -9,9 +9,11 @@ from bson.code import Code
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils import (
     assert_expression_result,
     execute_expression,
+    execute_expression_with_insert,
 )
 from documentdb_tests.framework.error_codes import (
     INDEXOF_INDEX_TYPE_ERROR,
+    INDEXOF_NEGATIVE_INDEX_ERROR,
     INDEXOFBYTES_STRING_TYPE_ERROR,
     INDEXOFBYTES_SUBSTRING_TYPE_ERROR,
 )
@@ -464,11 +466,110 @@ INDEXOFBYTES_TYPE_ERROR_TESTS: list[IndexOfBytesTest] = [
     ),
 ]
 
+# Property [Field Operands]: an invalid substring, start or end is also rejected when the string
+# is read from a stored field.
+INDEXOFBYTES_FIELD_ERROR_TESTS: list[IndexOfBytesTest] = [
+    IndexOfBytesTest(
+        "field_non_integral_float_start",
+        args=["$a", "o", 1.5],
+        doc={"a": "hello world"},
+        error_code=INDEXOF_INDEX_TYPE_ERROR,
+        msg=(
+            "$indexOfBytes should reject a non-integral float start when the string is read "
+            "from a field"
+        ),
+    ),
+    IndexOfBytesTest(
+        "field_non_integral_float_end",
+        args=["$a", "o", 0, 1.5],
+        doc={"a": "hello world"},
+        error_code=INDEXOF_INDEX_TYPE_ERROR,
+        msg=(
+            "$indexOfBytes should reject a non-integral float end when the string is read "
+            "from a field"
+        ),
+    ),
+    IndexOfBytesTest(
+        "field_object_substring",
+        args=["$a", {"search": "o"}],
+        doc={"a": "hello world"},
+        error_code=INDEXOFBYTES_SUBSTRING_TYPE_ERROR,
+        msg="$indexOfBytes should reject an object substring when the string is read from a field",
+    ),
+    IndexOfBytesTest(
+        "field_null_substring",
+        args=["$a", None],
+        doc={"a": "hello world"},
+        error_code=INDEXOFBYTES_SUBSTRING_TYPE_ERROR,
+        msg="$indexOfBytes should reject a null substring when the string is read from a field",
+    ),
+    IndexOfBytesTest(
+        "field_missing_substring",
+        args=["$a", MISSING],
+        doc={"a": "hello world"},
+        error_code=INDEXOFBYTES_SUBSTRING_TYPE_ERROR,
+        msg="$indexOfBytes should reject a missing substring when the string is read from a field",
+    ),
+    IndexOfBytesTest(
+        "field_negative_start",
+        args=["$a", "o", -12],
+        doc={"a": "hello world"},
+        error_code=INDEXOF_NEGATIVE_INDEX_ERROR,
+        msg="$indexOfBytes should reject a negative start when the string is read from a field",
+    ),
+    IndexOfBytesTest(
+        "field_negative_end",
+        args=["$a", "o", 0, -12],
+        doc={"a": "hello world"},
+        error_code=INDEXOF_NEGATIVE_INDEX_ERROR,
+        msg="$indexOfBytes should reject a negative end when the string is read from a field",
+    ),
+    IndexOfBytesTest(
+        "field_null_start",
+        args=["$a", "o", None],
+        doc={"a": "hello world"},
+        error_code=INDEXOF_INDEX_TYPE_ERROR,
+        msg="$indexOfBytes should reject a null start when the string is read from a field",
+    ),
+    IndexOfBytesTest(
+        "field_missing_start",
+        args=["$a", "o", MISSING],
+        doc={"a": "hello world"},
+        error_code=INDEXOF_INDEX_TYPE_ERROR,
+        msg="$indexOfBytes should reject a missing start when the string is read from a field",
+    ),
+    IndexOfBytesTest(
+        "field_null_end",
+        args=["$a", "o", 0, None],
+        doc={"a": "hello world"},
+        error_code=INDEXOF_INDEX_TYPE_ERROR,
+        msg="$indexOfBytes should reject a null end when the string is read from a field",
+    ),
+    IndexOfBytesTest(
+        "field_missing_end",
+        args=["$a", "o", 0, MISSING],
+        doc={"a": "hello world"},
+        error_code=INDEXOF_INDEX_TYPE_ERROR,
+        msg="$indexOfBytes should reject a missing end when the string is read from a field",
+    ),
+]
+
 
 @pytest.mark.parametrize("test_case", pytest_params(INDEXOFBYTES_TYPE_ERROR_TESTS))
 def test_indexofbytes_cases(collection, test_case: IndexOfBytesTest):
     """Test $indexOfBytes cases."""
     result = execute_expression(collection, {"$indexOfBytes": test_case.args})
+    assert_expression_result(
+        result, expected=test_case.expected, error_code=test_case.error_code, msg=test_case.msg
+    )
+
+
+@pytest.mark.parametrize("test_case", pytest_params(INDEXOFBYTES_FIELD_ERROR_TESTS))
+def test_indexofbytes_field_cases(collection, test_case: IndexOfBytesTest):
+    """Test $indexOfBytes errors when the string is read from a stored field."""
+    result = execute_expression_with_insert(
+        collection, {"$indexOfBytes": test_case.args}, test_case.doc
+    )
     assert_expression_result(
         result, expected=test_case.expected, error_code=test_case.error_code, msg=test_case.msg
     )
