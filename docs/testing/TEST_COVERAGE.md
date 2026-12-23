@@ -102,6 +102,7 @@ Adding tests for a single feature often requires modifications across multiple d
 - Invalid types (should fail with appropriate error code)
 - Type conversion behavior
 - Type precedence in operations
+- Values echoed in a response (for example `upserted._id` of `update`) keep the BSON type of the value sent, at the top level and nested in a document or array; a second command that echoes the same value (`lastErrorObject.upserted` of `findAndModify`) needs a case for each sub-case, not for every type
 
 ---
 
@@ -837,6 +838,22 @@ reference page.
 
 ---
 
+### 26. Array Sort Input Order Coverage
+
+**Rule**: An operator that sorts an array (`$sortArray`, the `$sort` update modifier) must be tested with arrays of 64 or more elements in each input order below, and the result must be the fully sorted array, because a sort can handle a long input differently from a short one, and each of these orders takes a different path through it.
+
+**Input Orders**:
+- Two sorted halves that interleave one element at a time
+- Two sorted halves that interleave in blocks, with 8 or more consecutive elements from one half
+- A long sorted part followed by a short one, and a short part followed by a long one
+- Three sorted parts of unequal length
+- Parts sorted opposite to the requested direction
+- Many repeated values
+
+**Equal sort keys**: a sort of more than 16 elements must not assert the relative order of elements whose sort keys compare equal but that differ (documents with the same sort field, `1` and `1.0`), because that order is not defined. Use distinct keys, or repeated values that are identical.
+
+---
+
 ## Test Category Checklist
 
 For any DocumentDB feature, ensure coverage of:
@@ -878,9 +895,10 @@ For any DocumentDB feature, ensure coverage of:
 - [ ] **Double precision boundaries**: `DOUBLE_NEAR_MAX`, `DOUBLE_MIN_SUBNORMAL`, `DOUBLE_NEAR_MIN` (if accepts double)
 - [ ] **Change stream event**: emission, non-emission, gating options, event shape, payload fidelity, scope and resumption, collection variants (if change stream event)
 - [ ] **Index key order**: options read in an index's key order tested on each compound key-direction combination (§24)
+- [ ] **Array sort input order**: array-sorting operators tested with 64 or more elements in each input order, with no assertion on the order of equal keys (§26)
 - [ ] **Multi-index plans**: when a filter can be answered by combining indexes, test the result with those indexes present: an AND of predicates on two separately indexed fields, an `$or` with an index per arm, an `$or` arm that only a partial index's filter matches, and an `$or` arm with `$ne`, `$nin`, `$type` or `$regex` on an indexed field; assert returned documents only, never plan stage names
 - [ ] **Access-path-dependent results**: when a command can be served from an index alone or from the documents and the answers can differ (absent field as null, key order), test the index-served shape (every filter, sort and projection field in one non-multikey index, `_id` excluded) and its fetch counterpart (one field outside the index, or a multikey index); assert returned documents only, never plan stage names; when key order is the difference, compare with an order-sensitive assertion (the default document comparison ignores field order)
-- [ ] **Index-choice independence**: when several access paths (indexes, index combinations, or a collection scan) can serve one filter, test once for each way they can be combined that the result equals the collection-scan answer; sort by `_id` or compare as a set, and assert returned documents only, never plan stage names
+- [ ] **Index-choice independence**: when several access paths (indexes, index combinations, or a collection scan) can serve one filter, test once for each way they can be combined that the result equals the collection-scan answer; sort by `_id` or compare as a set, and assert returned documents only, never plan stage names. When no filter can use an index but several indexes' leading keys match the requested sort (a shorter and a longer match, or the same match on a narrower and a wider index), test that the sort order equals the collection-scan order, ending the sort with `_id` so ties are ordered
 
 ---
 

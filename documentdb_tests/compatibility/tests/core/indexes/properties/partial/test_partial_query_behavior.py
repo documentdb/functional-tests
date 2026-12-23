@@ -1,7 +1,7 @@
 """Tests for partial index query behavior — coverage, filters, nested fields, edge cases."""
 
 import pytest
-from bson import Decimal128, Int64
+from bson import Decimal128, Int64, ObjectId
 
 from documentdb_tests.compatibility.tests.core.indexes.commands.utils.index_test_case import (
     IndexQueryTestCase,
@@ -89,6 +89,10 @@ PARTIAL_QUERY_EXISTS: list[IndexQueryTestCase] = [
     ),
 ]
 
+_OID_LOW = ObjectId("65a0c0ffee00000000000001")
+_OID_MID = ObjectId("65a0c0ffee00000000000002")
+_OID_HIGH = ObjectId("65a0c0ffee00000000000003")
+
 PARTIAL_QUERY_RANGE: list[IndexQueryTestCase] = [
     IndexQueryTestCase(
         id="range_conjunction",
@@ -110,6 +114,27 @@ PARTIAL_QUERY_RANGE: list[IndexQueryTestCase] = [
         sort={"_id": 1},
         expected=[{"_id": 2, "a": 5}, {"_id": 3, "a": 10}],
         msg="Partial index with range conjunction works correctly",
+    ),
+    IndexQueryTestCase(
+        id="objectid_lower_bound_filter",
+        doc=(
+            {"_id": 1, "a": _OID_LOW},
+            {"_id": 2, "a": _OID_MID},
+            {"_id": 3, "a": _OID_HIGH},
+            {"_id": 4, "a": "x"},
+        ),
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_objectid_gte",
+                "partialFilterExpression": {"a": {"$gte": _OID_MID}},
+            },
+        ),
+        filter={"a": {"$gte": _OID_MID}},
+        hint={"a": 1},
+        sort={"_id": 1},
+        expected=[{"_id": 2, "a": _OID_MID}, {"_id": 3, "a": _OID_HIGH}],
+        msg="Partial index with an ObjectId lower bound should return the ObjectIds at or above it",
     ),
 ]
 
