@@ -10,7 +10,10 @@ from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
     CommandTestCase,
 )
 from documentdb_tests.framework.assertions import assertResult, assertSuccessPartial
-from documentdb_tests.framework.error_codes import IMMUTABLE_FIELD_ERROR
+from documentdb_tests.framework.error_codes import (
+    IMMUTABLE_FIELD_ERROR,
+    QUERY_FEATURE_NOT_ALLOWED,
+)
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.property_checks import Eq, Exists, IsType, NotExists
@@ -362,6 +365,22 @@ UPSERT_PROJECTION_TESTS: list[CommandTestCase] = [
     ),
 ]
 
+# Property [Expr With Upsert]: an upsert whose query holds $expr is rejected, also
+# when the query matches an existing document.
+EXPR_UPSERT_TESTS: list[CommandTestCase] = [
+    CommandTestCase(
+        "expr_upsert_match_rejected",
+        docs=[{"_id": 1, "x": 3}, {"_id": 2, "x": 7}],
+        command={
+            "query": {"$expr": {"$gt": ["$x", 5]}},
+            "update": {"$set": {"seen": True}},
+            "upsert": True,
+        },
+        error_code=QUERY_FEATURE_NOT_ALLOWED,
+        msg="upsert with $expr in the query should be rejected even when a document matches",
+    ),
+]
+
 ALL_TESTS: list[CommandTestCase] = (
     EQUALITY_SEEDING_TESTS
     + REPLACEMENT_TESTS
@@ -370,6 +389,7 @@ ALL_TESTS: list[CommandTestCase] = (
     + AUTO_INCREMENT_TESTS
     + PIPELINE_UPSERT_TESTS
     + UPSERT_PROJECTION_TESTS
+    + EXPR_UPSERT_TESTS
     + [
         CommandTestCase(
             "upsert-updates-existing-doc",

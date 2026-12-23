@@ -2,8 +2,8 @@
 
 Covers literal prefixes of one and two characters, anchored exact patterns,
 patterns with no prefix, metacharacters, escapes, alternation, multi-byte and
-control characters after the anchor, each regex option, and a regex with a
-bound or another condition on the same field.
+control characters after the anchor, a regex value inside $in, each regex
+option, and a regex with a bound or another condition on the same field.
 """
 
 import pytest
@@ -144,6 +144,15 @@ REGEX_PREFIX_RANGES_TESTS: list[IndexQueryTestCase] = [
         hint="v_1",
         expected=[{"_id": 12}, {"_id": 13}, {"_id": 14}],
         msg="Should match the same strings when the pattern is a regex value",
+    ),
+    IndexQueryTestCase(
+        id="in_regex_prefix",
+        indexes=({"key": {"v": 1}, "name": "v_1"},),
+        doc=MIXED_DOCS,
+        filter={"v": {"$in": [Regex("^ca")]}},
+        hint="v_1",
+        expected=[{"_id": 12}, {"_id": 13}, {"_id": 14}],
+        msg="Should return the strings that start with the prefix of a regex inside $in",
     ),
     IndexQueryTestCase(
         id="regex_prefix_multibyte",
