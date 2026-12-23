@@ -2,8 +2,8 @@
 BSON type element preservation tests for $filter expression.
 
 Tests that various BSON types are preserved when filtering arrays
-(using a cond that keeps all elements), including special numeric values
-and boundary values.
+(using a cond that keeps all elements), including special numeric values,
+boundary values and the deprecated undefined type.
 """
 
 from datetime import datetime, timezone
@@ -11,6 +11,8 @@ from uuid import UUID
 
 import pytest
 from bson import Binary, Decimal128, Int64, MaxKey, MinKey, ObjectId, Regex, Timestamp
+from bson.codec_options import CodecOptions
+from bson.raw_bson import RawBSONDocument
 
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
@@ -19,6 +21,8 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
     assert_expression_result,
     execute_expression_with_insert,
 )
+from documentdb_tests.framework.assertions import assertSuccess
+from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DECIMAL128_INFINITY,
@@ -320,3 +324,64 @@ def test_filter_bson_insert(collection, test):
     """Test $filter BSON types with values from inserted documents."""
     result = execute_expression_with_insert(collection, test.expression, test.doc)
     assert_expression_result(result, expected=test.expected, msg=test.msg)
+
+
+def _undefined_array_bytes(field: str) -> bytes:
+    """{_id: 1, <field>: [undefined, 5]}: bson.encode does not write the deprecated type 0x06."""
+    array_elements = b"\x060\x00" + b"\x101\x00" + (5).to_bytes(4, "little")
+    array = (4 + len(array_elements) + 1).to_bytes(4, "little") + array_elements + b"\x00"
+    elements = b"\x10_id\x00" + (1).to_bytes(4, "little")
+    elements += b"\x04" + field.encode() + b"\x00" + array
+    return (4 + len(elements) + 1).to_bytes(4, "little") + elements + b"\x00"
+
+
+def _undefined_array_doc() -> RawBSONDocument:
+    """The stored document {_id: 1, v: [undefined, 5]}."""
+    return RawBSONDocument(_undefined_array_bytes("v"))
+
+
+def _undefined_array_result() -> bytes:
+    """The raw result document {_id: 1, f: [undefined, 5]}."""
+    return _undefined_array_bytes("f")
+
+
+# Property [Deprecated Types Preserved]: a stored undefined element is kept as
+# undefined (type 0x06), read from the raw result, in $project and in a find
+# projection.
+def test_filter_keeps_undefined_in_project(collection):
+    """Test that $filter in $project keeps a stored undefined array element."""
+    collection.insert_one(_undefined_array_doc())
+    result = execute_command(
+        collection,
+        {
+            "aggregate": collection.name,
+            "pipeline": [{"$project": {"f": {"$filter": {"input": "$v", "cond": True}}}}],
+            "cursor": {},
+        },
+        codec_options=CodecOptions(document_class=RawBSONDocument),
+    )
+    assertSuccess(
+        result,
+        [_undefined_array_result()],
+        transform=lambda docs: [doc.raw for doc in docs],
+        msg="$filter in $project should keep an undefined element as undefined",
+    )
+
+
+def test_filter_keeps_undefined_in_find_projection(collection):
+    """Test that $filter in a find projection keeps a stored undefined array element."""
+    collection.insert_one(_undefined_array_doc())
+    result = execute_command(
+        collection,
+        {
+            "find": collection.name,
+            "projection": {"f": {"$filter": {"input": "$v", "cond": True}}},
+        },
+        codec_options=CodecOptions(document_class=RawBSONDocument),
+    )
+    assertSuccess(
+        result,
+        [_undefined_array_result()],
+        transform=lambda docs: [doc.raw for doc in docs],
+        msg="$filter in a find projection should keep an undefined element as undefined",
+    )
