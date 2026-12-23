@@ -1,8 +1,9 @@
 """
-Tests for $expr in update command contexts.
+Tests for $expr in update command contexts, an upsert with $expr included.
 """
 
-from documentdb_tests.framework.assertions import assertSuccess
+from documentdb_tests.framework.assertions import assertSuccess, assertSuccessPartial
+from documentdb_tests.framework.error_codes import QUERY_FEATURE_NOT_ALLOWED
 from documentdb_tests.framework.executor import execute_command
 
 BASIC_DOCS = [
@@ -69,3 +70,28 @@ def test_expr_now_in_update_with_let(collection):
         },
     )
     assertSuccess(result, {"n": 1, "nModified": 1, "ok": 1.0}, raw_res=True)
+
+
+# Property [Expr With Upsert]: an update statement with upsert and $expr in its query
+# fails with a write error and changes nothing.
+def test_expr_upsert_rejected(collection):
+    """Test an upsert with $expr in its query is rejected as a write error."""
+    collection.insert_many(BASIC_DOCS)
+    result = execute_command(
+        collection,
+        {
+            "update": collection.name,
+            "updates": [
+                {
+                    "q": {"$expr": {"$lt": ["$a", "$b"]}},
+                    "u": {"$set": {"flag": True}},
+                    "upsert": True,
+                }
+            ],
+        },
+    )
+    assertSuccessPartial(
+        result,
+        {"n": 0, "nModified": 0, "writeErrors": [{"index": 0, "code": QUERY_FEATURE_NOT_ALLOWED}]},
+        msg="update with upsert and $expr in its query should fail with a write error",
+    )

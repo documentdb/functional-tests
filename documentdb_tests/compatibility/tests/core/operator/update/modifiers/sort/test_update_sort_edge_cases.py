@@ -36,6 +36,14 @@ CORE_EDGE_CASE_TESTS: list[UpdateTestCase] = [
         msg="$sort on missing field should create sorted array",
     ),
     UpdateTestCase(
+        id="unordered_101_each_ascending",
+        setup_docs=[{"_id": 1, "arr": []}],
+        query={"_id": 1},
+        update={"$push": {"arr": {"$each": [(i * 37) % 101 for i in range(101)], "$sort": 1}}},
+        expected=[{"_id": 1, "arr": list(range(101))}],
+        msg="$sort should order a 101-element unordered $each ascending",
+    ),
+    UpdateTestCase(
         id="empty_array_sort",
         setup_docs=[{"_id": 1, "arr": []}],
         query={"_id": 1},

@@ -408,3 +408,31 @@ def test_window_boolean_scalar(collection):
         },
     )
     assertFailureCode(result, FAILED_TO_PARSE_ERROR, msg="window: true (boolean scalar) rejected")
+
+
+# Property [SortBy $meta Extra Keys]: extra keys next to $meta in a sortBy value are rejected
+
+
+def test_sortby_meta_textscore_extra_key(collection):
+    """$setWindowFields with an extra key next to $meta in sortBy produces error."""
+    collection.insert_many(SINGLE_DOC)
+    result = execute_command(
+        collection,
+        {
+            "aggregate": collection.name,
+            "pipeline": [
+                {
+                    "$setWindowFields": {
+                        "sortBy": {"s": {"$meta": "textScore", "x": 1}},
+                        "output": {"n": {"$sum": 1}},
+                    }
+                }
+            ],
+            "cursor": {},
+        },
+    )
+    assertFailureCode(
+        result,
+        FAILED_TO_PARSE_ERROR,
+        msg="sortBy with an extra key next to $meta should be rejected",
+    )
