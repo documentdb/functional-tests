@@ -15,8 +15,8 @@ from documentdb_tests.framework.error_codes import BSON_OBJECT_TOO_LARGE_ERROR, 
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 
-# Property [Document and Batch Rejection]: insert rejects an empty documents array
-# and a document exceeding the BSON size limit.
+# Property [Document and Batch Rejection]: insert rejects an empty documents array,
+# a batch over the maximum batch size, and a document exceeding the BSON size limit.
 BATCH_LIMIT_REJECTED_TESTS: list[CommandTestCase] = [
     CommandTestCase(
         "empty_documents_array",
@@ -34,13 +34,20 @@ BATCH_LIMIT_REJECTED_TESTS: list[CommandTestCase] = [
         error_code=BSON_OBJECT_TOO_LARGE_ERROR,
         msg="insert should reject a document exceeding the BSON size limit.",
     ),
+    CommandTestCase(
+        "batch_exceeds_max_write_batch_size",
+        # The documented maximum batch size is 100000 documents (hello.maxWriteBatchSize).
+        command=lambda ctx: {"insert": ctx.collection, "documents": [{} for _ in range(100001)]},
+        error_code=INVALID_LENGTH_ERROR,
+        msg="insert should reject a batch one document over the maximum batch size.",
+    ),
 ]
 
 
 @pytest.mark.insert
 @pytest.mark.parametrize("test", pytest_params(BATCH_LIMIT_REJECTED_TESTS))
 def test_insert_batch_limit_rejected(collection, test: CommandTestCase):
-    """Test insert rejects empty batch and oversized documents."""
+    """Test insert rejects an empty batch, an oversized batch and oversized documents."""
     collection = test.prepare(collection.database, collection)
     ctx = CommandContext.from_collection(collection)
     result = execute_command(collection, test.build_command(ctx))
