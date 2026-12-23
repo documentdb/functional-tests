@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import re
 from typing import Any
 
 import pytest
@@ -97,6 +98,20 @@ FILTER_QUERY_PREDICATE_TESTS: list[CommandTestCase] = [
         expected={"ok": Eq(1.0), "databases": NotContains("name", "admin")},
         msg="$nin should exclude databases in the list",
         id="filter_nin_name",
+    ),
+    CommandTestCase(
+        command=lambda ctx: {
+            "listDatabases": 1,
+            "filter": {
+                "$and": [
+                    {"name": {"$nin": [ctx.database, "no_such_db"]}},
+                    {"name": Regex(f"^{re.escape(ctx.database)}$")},
+                ],
+            },
+        },
+        expected={"ok": Eq(1.0), "databases": Len(0)},
+        msg="$nin with two strings should exclude the test database it names",
+        id="nin_two_strings",
     ),
     CommandTestCase(
         command={

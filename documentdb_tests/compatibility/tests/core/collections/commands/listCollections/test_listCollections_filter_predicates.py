@@ -1,5 +1,7 @@
 """Tests for listCollections command."""
 
+import re
+
 import pytest
 from bson import Regex
 
@@ -14,6 +16,7 @@ from documentdb_tests.framework.property_checks import Contains, Eq, Len, NotCon
 from documentdb_tests.framework.target_collection import (
     CappedCollection,
     CollatedCollection,
+    SiblingCollection,
     TimeseriesCollection,
     ValidatedCollection,
     ViewCollection,
@@ -82,6 +85,29 @@ FILTER_BASIC_PREDICATE_TESTS: list[CommandTestCase] = [
         expected=lambda ctx: {"cursor.firstBatch": NotContains("name", ctx.collection)},
         msg="$nin should exclude the specified collection",
         id="filter_nin_name",
+    ),
+    CommandTestCase(
+        docs=[{"_id": 1}],
+        command=lambda ctx: {
+            "listCollections": 1,
+            "filter": {"name": {"$in": [ctx.collection, "other_name"]}},
+        },
+        expected=lambda ctx: {
+            "cursor.firstBatch": Len(1),
+            "cursor.firstBatch.0.name": Eq(ctx.collection),
+        },
+        msg="$in with two strings should return the one collection that exists",
+        id="in_two_strings",
+    ),
+    CommandTestCase(
+        docs=[{"_id": 1}],
+        command=lambda ctx: {
+            "listCollections": 1,
+            "filter": {"name": {"$nin": [ctx.collection, "other_name"]}},
+        },
+        expected=lambda ctx: {"cursor.firstBatch": NotContains("name", ctx.collection)},
+        msg="$nin with two strings should exclude the collection named in the list",
+        id="nin_two_strings",
     ),
     CommandTestCase(
         docs=[{"_id": 1}],
@@ -247,6 +273,35 @@ FILTER_REGEX_TESTS: list[CommandTestCase] = [
         },
         msg="Python Regex object should work as filter",
         id="filter_regex_object",
+    ),
+]
+
+# Property [Filter Not Regex With Regex]: $not with a regex next to a regex
+# equality in $and keeps the names the second pattern matches and the
+# first does not.
+FILTER_NOT_REGEX_WITH_REGEX_TESTS: list[CommandTestCase] = [
+    CommandTestCase(
+        docs=[{"_id": 1}],
+        siblings=[SiblingCollection(suffix="_a1"), SiblingCollection(suffix="_b2")],
+        command=lambda ctx: {
+            "listCollections": 1,
+            "filter": {
+                "$and": [
+                    {"name": {"$not": Regex(f"{re.escape(ctx.collection)}_a")}},
+                    {"name": Regex(f"^{re.escape(ctx.collection)}")},
+                ],
+            },
+        },
+        expected=lambda ctx: {
+            "cursor.firstBatch": [
+                Len(2),
+                Contains("name", ctx.collection),
+                Contains("name", f"{ctx.collection}_b2"),
+                NotContains("name", f"{ctx.collection}_a1"),
+            ],
+        },
+        msg="$and of $not with a regex and a regex should drop only the negated match",
+        id="and_not_regex_with_regex",
     ),
 ]
 
@@ -595,6 +650,7 @@ FILTER_BITWISE_TESTS: list[CommandTestCase] = [
 FILTER_PREDICATE_TESTS: list[CommandTestCase] = (
     FILTER_BASIC_PREDICATE_TESTS
     + FILTER_REGEX_TESTS
+    + FILTER_NOT_REGEX_WITH_REGEX_TESTS
     + FILTER_COMPARISON_TESTS
     + FILTER_TYPE_OPERATOR_TESTS
     + FILTER_DOT_NOTATION_TESTS
