@@ -24,6 +24,7 @@ from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
 )
 from documentdb_tests.framework.assertions import assertResult
 from documentdb_tests.framework.error_codes import (
+    AMBIGUOUS_INDEX_KEY_PATTERN_ERROR,
     INDEX_NOT_FOUND_ERROR,
     INVALID_OPTIONS_ERROR,
     TYPE_MISMATCH_ERROR,
@@ -86,6 +87,80 @@ COLLMOD_INDEX_IDENTIFIER_AMBIGUITY_ERROR_TESTS: list[CommandTestCase] = [
         command=lambda ctx: {"collMod": ctx.collection, "index": {"hidden": True}},
         error_code=INVALID_OPTIONS_ERROR,
         msg="collMod should reject specifying neither name nor keyPattern as an invalid option",
+    ),
+]
+
+# Property [Index Identifier Without Modification]: an index identifier with no
+# option to change is rejected as an invalid option.
+COLLMOD_INDEX_IDENTIFIER_NO_OPTION_ERROR_TESTS: list[CommandTestCase] = [
+    CommandTestCase(
+        "identifier_without_option",
+        indexes=[IndexModel([("a", 1)], name="a_1")],
+        docs=[{"_id": 1, "a": 1}],
+        command=lambda ctx: {"collMod": ctx.collection, "index": {"keyPattern": {"a": 1}}},
+        error_code=INVALID_OPTIONS_ERROR,
+        msg="collMod should reject an index identifier that carries no option to modify",
+    ),
+]
+
+# Property [Index Identifier Among Indexes With One Key Pattern]: a keyPattern
+# shared by several indexes is ambiguous and rejected, while a name selects one
+# of them and changes its TTL.
+SAME_KEY_TTL_INDEXES = [
+    IndexModel([("v", 1)], name="expiry_simple", expireAfterSeconds=90),
+    IndexModel(
+        [("v", 1)],
+        name="expiry_with_collation",
+        collation={"locale": "de"},
+        expireAfterSeconds=150,
+    ),
+]
+
+AMBIGUOUS_KEY_PATTERN_TTL_CASE = CommandTestCase(
+    "key_pattern_matches_multiple_indexes",
+    indexes=SAME_KEY_TTL_INDEXES,
+    docs=[{"_id": 1, "v": 1}],
+    command=lambda ctx: {
+        "collMod": ctx.collection,
+        "index": {"keyPattern": {"v": 1}, "expireAfterSeconds": 300},
+    },
+    error_code=AMBIGUOUS_INDEX_KEY_PATTERN_ERROR,
+    msg="collMod should reject a keyPattern that matches more than one index",
+)
+
+TTL_BY_NAME_AMONG_SAME_KEY_CASE = CommandTestCase(
+    "ttl_by_name_among_same_key_indexes",
+    indexes=SAME_KEY_TTL_INDEXES,
+    docs=[{"_id": 1, "v": 1}],
+    command=lambda ctx: {
+        "collMod": ctx.collection,
+        "index": {"name": "expiry_simple", "expireAfterSeconds": 75},
+    },
+    expected={
+        "ok": Eq(1.0),
+        "expireAfterSeconds_old": Eq(Int64(90)),
+        "expireAfterSeconds_new": Eq(Int64(75)),
+    },
+    msg="collMod should select one of several same-key indexes by name and change its TTL",
+)
+
+COLLMOD_INDEX_SHARED_KEY_PATTERN_TESTS: list[CommandTestCase] = [
+    AMBIGUOUS_KEY_PATTERN_TTL_CASE,
+    TTL_BY_NAME_AMONG_SAME_KEY_CASE,
+    CommandTestCase(
+        "ttl_by_key_pattern",
+        indexes=[IndexModel([("a", 1)], name="a_ttl", expireAfterSeconds=50)],
+        docs=[{"_id": 1, "a": 1}],
+        command=lambda ctx: {
+            "collMod": ctx.collection,
+            "index": {"keyPattern": {"a": 1}, "expireAfterSeconds": 100},
+        },
+        expected={
+            "ok": Eq(1.0),
+            "expireAfterSeconds_old": Eq(Int64(50)),
+            "expireAfterSeconds_new": Eq(Int64(100)),
+        },
+        msg="collMod should change the TTL of an index identified by its key pattern",
     ),
 ]
 
@@ -296,6 +371,8 @@ COLLMOD_INDEX_KEY_PATTERN_TYPE_ERROR_TESTS: list[CommandTestCase] = [
 COLLMOD_INDEX_IDENTIFIER_TESTS: list[CommandTestCase] = (
     COLLMOD_INDEX_RESOLUTION_TESTS
     + COLLMOD_INDEX_IDENTIFIER_AMBIGUITY_ERROR_TESTS
+    + COLLMOD_INDEX_IDENTIFIER_NO_OPTION_ERROR_TESTS
+    + COLLMOD_INDEX_SHARED_KEY_PATTERN_TESTS
     + COLLMOD_INDEX_IDENTIFIER_NO_MATCH_ERROR_TESTS
     + COLLMOD_INDEX_NAME_NULL_ERROR_TESTS
     + COLLMOD_INDEX_NAME_TYPE_ERROR_TESTS
@@ -318,4 +395,44 @@ def test_collMod_index_identifier(database_client, collection, test):
         error_code=test.error_code,
         msg=test.msg,
         raw_res=True,
+    )
+
+
+def _ttl_by_index_name(reply: dict) -> dict:
+    """Map each non-_id index name in a listIndexes reply to its expireAfterSeconds."""
+    return {
+        index["name"]: index.get("expireAfterSeconds")
+        for index in reply["cursor"]["firstBatch"]
+        if index["name"] != "_id_"
+    }
+
+
+# Property [Index Identifier Among Indexes With One Key Pattern]: a rejected
+# ambiguous keyPattern changes no index, and a change by name leaves the other
+# same-key index as it was.
+COLLMOD_SHARED_KEY_PATTERN_STATE_TESTS: list[tuple[CommandTestCase, dict]] = [
+    (AMBIGUOUS_KEY_PATTERN_TTL_CASE, {"expiry_simple": 90, "expiry_with_collation": 150}),
+    (TTL_BY_NAME_AMONG_SAME_KEY_CASE, {"expiry_simple": 75, "expiry_with_collation": 150}),
+]
+
+
+@pytest.mark.collection_mgmt
+@pytest.mark.parametrize(
+    "test,expected_ttls",
+    [pytest.param(t, ttls, id=t.id) for t, ttls in COLLMOD_SHARED_KEY_PATTERN_STATE_TESTS],
+)
+def test_collMod_index_identifier_shared_key_state(
+    database_client, collection, test, expected_ttls
+):
+    """Test the TTLs of same-key indexes after a collMod identifies one of them."""
+    collection = test.prepare(database_client, collection)
+    ctx = CommandContext.from_collection(collection)
+    execute_command(collection, test.build_command(ctx))
+    result = execute_command(collection, {"listIndexes": collection.name})
+    assertResult(
+        result,
+        expected=expected_ttls,
+        msg="collMod should change only the TTL of the index the command selects",
+        raw_res=True,
+        transform=_ttl_by_index_name,
     )
