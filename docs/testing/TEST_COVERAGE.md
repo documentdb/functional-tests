@@ -324,6 +324,10 @@ For each invalid_type in [string, object, array, ...]:
     Test operation with invalid_type fails with error code X
 ```
 
+**Data-dependent errors**: when an error depends on a document's values rather than on the command's shape, it is raised when processing reaches that document, not at parse time. For such an error, also test:
+- A `$limit` that ends the output before the failing document is reached: no error, and the result is the documents before it.
+- The documents delivered before the error: read the cursor with `cursor.batchSize` 1 and 101, then `getMore` with the same batch size until the end or the error, and check both the delivered documents and the error code. A batch that reaches the failing document fails as a whole.
+
 ---
 
 ### 7. Decimal128 Precision Coverage
@@ -663,6 +667,13 @@ Positional `$` is also tested on a dotted path whose array sits above another ar
 - Documents-mode frame boundaries: using `$sum` as a sample operator, verify that document-based frame boundary specifications (centered, trailing, leading, non-overlapping) correctly control which documents are selected into the window. Edge cases: empty frame, single-element frame, and frame wider than the partition.
 - Range-mode frame boundaries: using `$sum` as a sample operator, verify that numeric range-based frame bounds correctly define the window of documents selected for computation.
 - Time-range-mode frame boundaries: using `$sum` as a sample operator, verify that time-based range frame bounds correctly define the window of documents selected for computation.
+- Range and time-range sortBy value types: a range window needs every sortBy value to be a number (no `unit`), and a time-range window needs every sortBy value to be a date. The check is made per document while the stage runs (a data-dependent error, see §6), so test it with documents:
+  - on every frame shape: offset bounds (`[-1, 1]`), bounds with no offset (`["unbounded", 0]`, `[0, "unbounded"]`, `[0, 0]`), the `"current"` keyword forms (`["unbounded", "current"]`, `["current", "unbounded"]`, `["current", "current"]`; in a range window `"current"` is the current document's position, not its value, so it leaves out tied documents that `0` takes in) and `["unbounded", "unbounded"]`;
+  - with each wrong type: missing, null, string, object, bool, array (a stored array, and the array a dotted sortBy path gives through an array or through an array index that misses), a date in a numeric range; for a time range also a number and a Timestamp;
+  - with a wrong-typed document alone in a later partition, and with each window operator kind (accumulator, array output, `$count`), because the check does not depend on the operator;
+  - with valid values that must be accepted: NaN and ±Infinity, as double and Decimal128, are numbers; numerically equal values of different numeric types (int, long, double, Decimal128) are one value for the range bounds (§9).
+- Type-based frame membership: a document whose sortBy value is a scalar outside the window's type class is in no frame, so a frame bounded by `"unbounded"` ends at the last value of the window's type. Test it where the error is not reached: a `$limit` that stops before a wrong-typed document that sorts after the valid values returns the frames without it, and so do the documents delivered before the error (§6). An array sortBy value is tested for rejection only.
+- Documents-mode windows do not check the sortBy type: a documents window accepts sortBy values of every type, including missing, where a range window with the same sortBy rejects them.
 - Partitioning: using `$sum` as a sample operator, verify that the stage correctly isolates computation within each partition when data spans multiple partitions.
 - Sort interaction: using `$sum` as a sample operator, verify that the stage respects the specified sort order and that changing sort order produces correspondingly different results.
 - Pipeline stage composition: using `$sum` as a sample operator, verify that the stage composes correctly with preceding and following pipeline stages (e.g., `$match` before, `$project` after).
