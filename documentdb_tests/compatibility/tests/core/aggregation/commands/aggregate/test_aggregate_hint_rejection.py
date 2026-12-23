@@ -481,6 +481,19 @@ AGGREGATE_HINT_NO_MATCH_REJECTION_TESTS: list[CommandTestCase] = [
         msg="aggregate should reject document hint that does not match any index on the collection",
     ),
     CommandTestCase(
+        "hint_reject_name_with_nul_byte",
+        docs=[{"_id": 1, "x": 10}],
+        indexes=[IndexModel([("x", 1)], name="x_1")],
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [],
+            "cursor": {},
+            "hint": "x_1\x00y",
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="aggregate should reject a hint name with a NUL byte as matching no index",
+    ),
+    CommandTestCase(
         "hint_reject_nonexistent_index",
         docs=[{"_id": 1, "x": 10}],
         siblings=[
