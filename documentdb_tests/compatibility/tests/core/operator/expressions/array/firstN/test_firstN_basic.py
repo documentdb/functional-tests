@@ -19,6 +19,8 @@ from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
     DATE_Y2K,
     DOUBLE_MAX_FITTING_INT64,
+    FLOAT_INFINITY,
+    FLOAT_NEGATIVE_INFINITY,
     INT32_OVERFLOW,
     OID_EPOCH,
     TS_EPOCH,
@@ -218,6 +220,21 @@ FIRSTN_ORDERING_BASIC_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
+# Property [Numeric Elements]: infinities and Decimal128 values in a stored array are returned
+# unchanged.
+FIRSTN_NUMERIC_ELEMENTS_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "non_finite_and_decimal128_elements",
+        expression={"$firstN": {"n": 5, "input": "$a"}},
+        doc={"a": [FLOAT_INFINITY, FLOAT_NEGATIVE_INFINITY, Decimal128("42.5"), 0, -5]},
+        expected=[FLOAT_INFINITY, FLOAT_NEGATIVE_INFINITY, Decimal128("42.5"), 0, -5],
+        msg=(
+            "Should return the input unchanged for a stored array holding both infinities, a "
+            "Decimal128 and ints"
+        ),
+    ),
+]
+
 # Property [Ties]: equal values of different numeric types keep their input order.
 FIRSTN_TIES_BASIC_TESTS: list[ExpressionTestCase] = [
     ExpressionTestCase(
@@ -281,6 +298,7 @@ FIRSTN_BASIC_TESTS = (
     + FIRSTN_EMPTY_AND_NULL_ELEMENTS_BASIC_TESTS
     + FIRSTN_ORDERING_BASIC_TESTS
     + FIRSTN_TIES_BASIC_TESTS
+    + FIRSTN_NUMERIC_ELEMENTS_BASIC_TESTS
     + FIRSTN_BSON_TYPE_ORDERING_BASIC_TESTS
 )
 
