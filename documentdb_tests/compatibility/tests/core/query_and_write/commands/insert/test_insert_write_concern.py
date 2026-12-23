@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from documentdb_tests.framework.assertions import assertNotError, assertResult, assertSuccessPartial
-from documentdb_tests.framework.error_codes import TYPE_MISMATCH_ERROR
+from documentdb_tests.framework.error_codes import FAILED_TO_PARSE_ERROR, TYPE_MISMATCH_ERROR
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_case import BaseTestCase
@@ -138,3 +138,23 @@ def test_insert_write_concern_w0(collection):
         },
     )
     assertNotError(result, msg="insert should not error with writeConcern w:0.")
+
+
+# Property [writeConcern Option Conflict]: fsync and j are each accepted alone, but
+# together they are rejected and nothing is inserted.
+@pytest.mark.insert
+def test_insert_write_concern_fsync_with_j_rejected(collection):
+    """Test insert rejects a writeConcern that sets both fsync and j."""
+    result = execute_command(
+        collection,
+        {
+            "insert": collection.name,
+            "documents": [{"_id": 1}],
+            "writeConcern": {"fsync": True, "j": True},
+        },
+    )
+    assertResult(
+        result,
+        error_code=FAILED_TO_PARSE_ERROR,
+        msg="insert should reject writeConcern with both fsync and j set.",
+    )
