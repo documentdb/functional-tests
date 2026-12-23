@@ -88,8 +88,9 @@ MERGE_INTO_DB_TYPE_TESTS: list[MergeTestCase] = [
     ]
 ]
 
-# Property [into Document Form coll Null Error]: coll: null produces
-# MERGE_INTO_COLL_NULL_ERROR rather than a type error.
+# Property [into Document Form coll Null Error]: coll: null, and an into
+# document with no fields, produce MERGE_INTO_COLL_NULL_ERROR rather than a
+# type error.
 MERGE_INTO_COLL_NULL_TESTS: list[MergeTestCase] = [
     MergeTestCase(
         "into_coll_null",
@@ -97,6 +98,13 @@ MERGE_INTO_COLL_NULL_TESTS: list[MergeTestCase] = [
         pipeline=[{"$merge": {"into": {"coll": None}}}],
         error_code=MERGE_INTO_COLL_NULL_ERROR,
         msg="$merge should reject coll: null with a specific null/undefined error",
+    ),
+    MergeTestCase(
+        "into_empty_document",
+        docs=[{"_id": 1}],
+        pipeline=[{"$merge": {"into": {}}}],
+        error_code=MERGE_INTO_COLL_NULL_ERROR,
+        msg="$merge should reject an empty into document as having no coll",
     ),
 ]
 
