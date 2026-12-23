@@ -2,7 +2,8 @@
 $minN results.
 
 Tests $minN results, grouped by property: N Integral Types, N Count Bounds, Expression
-Types, Empty and Null Elements, Ordering, Numeric Ordering, Ties and BSON Type Ordering.
+Types, Empty and Null Elements, Ordering, Numeric Ordering, Ties, BSON Type Ordering and
+Array Elements.
 """
 
 import pytest
@@ -338,6 +339,20 @@ MINN_BSON_TYPE_ORDERING_BASIC_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
+# Property [Array Elements]: elements that are arrays are ordered by comparing them element by
+# element.
+MINN_ARRAY_ELEMENTS_BASIC_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "input_nested_arrays",
+        expression={"$minN": {"n": 2, "input": [[3, 1], [1, 2], [2], [1, 3]]}},
+        expected=[[1, 2], [1, 3]],
+        msg=(
+            "Should return the array [[1, 2], [1, 3]] for an input whose elements are arrays "
+            "compared element by element"
+        ),
+    ),
+]
+
 MINN_BASIC_TESTS = (
     MINN_N_INTEGRAL_TYPES_BASIC_TESTS
     + MINN_N_COUNT_BOUNDS_BASIC_TESTS
@@ -347,6 +362,7 @@ MINN_BASIC_TESTS = (
     + MINN_NUMERIC_ORDERING_BASIC_TESTS
     + MINN_TIES_BASIC_TESTS
     + MINN_BSON_TYPE_ORDERING_BASIC_TESTS
+    + MINN_ARRAY_ELEMENTS_BASIC_TESTS
 )
 
 

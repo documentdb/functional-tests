@@ -55,9 +55,16 @@ def open_change_stream(
     resume_after: dict[str, Any] | None = None,
     start_after: dict[str, Any] | None = None,
     start_at_operation_time: Any = None,
+    pipeline: list[dict[str, Any]] | None = None,
+    options: dict[str, Any] | None = None,
 ) -> Iterator[ChangeStreamCursor]:
-    """Open a change stream and close its cursor when the test finishes."""
+    """Open a change stream and close its cursor when the test finishes.
+
+    ``pipeline`` holds stages appended after the ``$changeStream`` stage and
+    ``options`` holds extra ``$changeStream`` spec fields.
+    """
     command_collection, aggregate, cursor_collection, spec = _stream_target(collection, scope)
+    spec.update(options or {})
     if show_expanded_events is not None:
         spec["showExpandedEvents"] = show_expanded_events
     if resume_after is not None:
@@ -72,7 +79,7 @@ def open_change_stream(
             command_collection,
             {
                 "aggregate": aggregate,
-                "pipeline": [{"$changeStream": spec}],
+                "pipeline": [{"$changeStream": spec}, *(pipeline or [])],
                 "cursor": {},
             },
         )
@@ -139,4 +146,27 @@ def collect_until_marker(
         events.extend(result["cursor"].get("nextBatch", []))
         stream.cursor_id = result["cursor"]["id"]
 
+    return events
+
+
+def read_events(stream: ChangeStreamCursor, count: int) -> list[dict[str, Any]]:
+    """Return events from an open stream until ``count`` have arrived."""
+    events = list(stream.initial_events)
+    stream.initial_events.clear()
+    deadline = time.monotonic() + MARKER_TIMEOUT_SECONDS
+    while len(events) < count:
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"change stream returned {len(events)} of {count} events")
+        result = command_result_or_raise(
+            execute_command(
+                stream.command_collection,
+                {
+                    "getMore": stream.cursor_id,
+                    "collection": stream.cursor_collection,
+                    "maxTimeMS": GET_MORE_TIMEOUT_MS,
+                },
+            )
+        )
+        events.extend(result["cursor"].get("nextBatch", []))
+        stream.cursor_id = result["cursor"]["id"]
     return events

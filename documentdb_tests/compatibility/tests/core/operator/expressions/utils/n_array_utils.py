@@ -14,6 +14,7 @@ from bson import Decimal128
 from documentdb_tests.compatibility.tests.core.operator.expressions.utils.expression_test_case import (  # noqa: E501
     ExpressionTestCase,
 )
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.error_codes import (
     N_ACCUMULATOR_MISSING_INPUT_FIRSTN_FAMILY_ERROR,
     N_ACCUMULATOR_MISSING_N_FIRSTN_FAMILY_ERROR,
@@ -319,6 +320,12 @@ def build_n_errors_tests(operator: str, non_object_arg_error: int) -> list[Expre
         _arg_case(op, "arg_not_object", 2, non_object_arg_error, "a scalar argument"),
         _arg_case(op, "arg_null", None, non_object_arg_error, "a null argument"),
         _arg_case(op, "arg_array", [2, [1]], non_object_arg_error, "an array argument"),
+        ExpressionTestCase(
+            "arg_undefined",
+            expression=build_raw_bson_undefined_doc([(op, BSON_UNDEFINED)]),
+            error_code=non_object_arg_error,
+            msg=f"Should reject an undefined argument with error {non_object_arg_error}",
+        ),
         _arg_case(
             op,
             "arg_sort_by_field",
