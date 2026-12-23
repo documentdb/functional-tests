@@ -368,6 +368,18 @@ COLLMOD_TIMESERIES_INDEX_RESOLUTION_ERROR_TESTS: list[CommandTestCase] = [
     ),
 ]
 
+UNKNOWN_FIELD_WITH_VALID_OPTION_CASE = CommandTestCase(
+    "unknown_field_with_valid_option",
+    docs=[{"_id": 1, "a": 1}],
+    command=lambda ctx: {
+        "collMod": ctx.collection,
+        "validationLevel": "moderate",
+        "extraOption": 1,
+    },
+    error_code=UNRECOGNIZED_COMMAND_FIELD_ERROR,
+    msg="collMod should reject an unrecognized field even when a valid option accompanies it",
+)
+
 # Property [Top-Level Unknown Field Rejection]: an unrecognized top-level command
 # field is rejected, and field-name matching is case-sensitive, so a case-variant
 # of a known option is rejected too.
@@ -379,6 +391,7 @@ COLLMOD_TOP_LEVEL_UNKNOWN_FIELD_ERROR_TESTS: list[CommandTestCase] = [
         error_code=UNRECOGNIZED_COMMAND_FIELD_ERROR,
         msg="collMod should reject an unrecognized top-level command field",
     ),
+    UNKNOWN_FIELD_WITH_VALID_OPTION_CASE,
     CommandTestCase(
         "case_variant_top_level_field",
         target_collection=CappedCollection(),
@@ -414,4 +427,27 @@ def test_collMod_interactions(database_client, collection, test):
         error_code=test.error_code,
         msg=test.msg,
         raw_res=True,
+    )
+
+
+# Property [Top-Level Unknown Field Rejection]: a command rejected for an unknown
+# field applies none of the valid options it carries, so the collection options
+# stay as they were before the command.
+@pytest.mark.collection_mgmt
+def test_collMod_unknown_field_leaves_options(database_client, collection):
+    """Test that a collMod rejected for an unknown field leaves the collection options."""
+    test = UNKNOWN_FIELD_WITH_VALID_OPTION_CASE
+    collection = test.prepare(database_client, collection)
+    ctx = CommandContext.from_collection(collection)
+    list_command = {"listCollections": 1, "filter": {"name": collection.name}}
+    before = execute_command(collection, list_command)["cursor"]["firstBatch"][0]["options"]
+    execute_command(collection, test.build_command(ctx))
+    result = execute_command(collection, list_command)
+    assertResult(
+        result,
+        expected=before,
+        msg="collMod rejected for an unknown field should leave the collection options unchanged",
+        raw_res=True,
+        properties=False,
+        transform=lambda reply: reply["cursor"]["firstBatch"][0]["options"],
     )
