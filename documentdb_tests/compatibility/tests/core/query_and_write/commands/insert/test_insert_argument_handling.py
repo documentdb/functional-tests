@@ -17,6 +17,7 @@ from documentdb_tests.framework.assertions import (
 from documentdb_tests.framework.error_codes import (
     BAD_VALUE_ERROR,
     INVALID_NAMESPACE_ERROR,
+    JSON_SCHEMA_FIELD_UNKNOWN_ERROR,
     MISSING_FIELD_ERROR,
     TYPE_MISMATCH_ERROR,
     UNRECOGNIZED_COMMAND_FIELD_ERROR,
@@ -35,7 +36,8 @@ class FieldValidationTest(BaseTestCase):
 
 
 # Property [Command Field Rejection]: insert command rejects non-string types for the
-# collection name field, and rejects missing or empty documents array.
+# collection name field, an empty name or one with a '$' inside it, and rejects a missing
+# documents field.
 # Wire-protocol namespace validation (INVALID_NAMESPACE_ERROR for non-string types) is
 # foundational behavior per TEST_COVERAGE.md §19. One representative case wires insert
 # to that behavior; the full type matrix belongs in the centralized namespace test site
@@ -52,6 +54,12 @@ TESTS: list[FieldValidationTest] = [
         command=None,  # Needs collection.name substitution
         error_code=INVALID_NAMESPACE_ERROR,
         msg="insert should reject empty string collection name.",
+    ),
+    FieldValidationTest(
+        "collection_name_with_dollar_rejected",
+        command={"insert": "dollar$inside", "documents": [{"_id": 1}]},
+        error_code=INVALID_NAMESPACE_ERROR,
+        msg="insert should reject a collection name with a '$' inside it.",
     ),
     FieldValidationTest(
         "missing_documents_field",
@@ -203,4 +211,20 @@ def test_insert_rejects_unrecognized_field(collection):
         result,
         error_code=UNRECOGNIZED_COMMAND_FIELD_ERROR,
         msg="insert should reject unrecognized fields.",
+    )
+
+
+# Property [jsonSchema Field Rejection]: insert rejects a jsonSchema field beside a
+# valid batch with its own error code, and stores nothing.
+@pytest.mark.insert
+def test_insert_rejects_json_schema_field(collection):
+    """Test insert rejects a jsonSchema field."""
+    result = execute_command(
+        collection,
+        {"insert": collection.name, "documents": [{"_id": 1}], "jsonSchema": {}},
+    )
+    assertResult(
+        result,
+        error_code=JSON_SCHEMA_FIELD_UNKNOWN_ERROR,
+        msg="insert should reject a jsonSchema field.",
     )
