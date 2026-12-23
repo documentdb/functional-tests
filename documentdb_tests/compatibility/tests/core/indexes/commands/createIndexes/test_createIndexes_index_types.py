@@ -59,6 +59,17 @@ TEXT_INDEX_TESTS: list[IndexTestCase] = [
         indexes=({"key": {"a": 1, "b": "text"}, "name": "a_1_b_text"},),
         msg="Compound text with non-text field at position > 1 succeeds",
     ),
+    IndexTestCase(
+        id="text_four_custom_weights_accepted",
+        indexes=(
+            {
+                "key": {"a": "text", "b": "text", "c": "text", "d": "text"},
+                "name": "four_text_weighted",
+                "weights": {"a": 1, "b": 2, "c": 3, "d": 4},
+            },
+        ),
+        msg="Text index with a weight for each of four fields succeeds",
+    ),
 ]
 
 HASHED_INDEX_TESTS: list[IndexTestCase] = [

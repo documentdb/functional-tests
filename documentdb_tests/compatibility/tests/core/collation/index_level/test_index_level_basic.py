@@ -267,6 +267,16 @@ COLLATION_INDEX_INHERITANCE_TESTS: list[CommandTestCase] = [
         expected={"ok": 1.0, "n": 1},
         msg="index with explicit simple collation should override collection default",
     ),
+    CommandTestCase(
+        "id_index_with_non_default_collation_rejected",
+        docs=[],
+        command=lambda ctx: {
+            "createIndexes": ctx.collection,
+            "indexes": [{"key": {"_id": 1}, "name": "_id_", "collation": {"locale": "fr"}}],
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="_id index with a collation that differs from the collection should be rejected",
+    ),
 ]
 
 COLLATION_INDEX_TESTS = (
