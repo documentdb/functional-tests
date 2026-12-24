@@ -285,6 +285,17 @@ CREATE_VIEW_DISALLOWED_STAGE_ERROR_TESTS: list[CommandTestCase] = [
         marks=(pytest.mark.requires(change_streams=False),),
     ),
     CommandTestCase(
+        id="change_stream_stage_with_change_streams",
+        command=lambda ctx: {
+            "create": f"{ctx.collection}_custom",
+            "viewOn": ctx.collection,
+            "pipeline": [{"$changeStream": {}}],
+        },
+        error_code=OPTION_NOT_SUPPORTED_ON_VIEW_ERROR,
+        msg="$changeStream in view pipeline should fail where change streams are supported",
+        marks=(pytest.mark.requires(change_streams=True),),
+    ),
+    CommandTestCase(
         id="current_op_stage",
         command=lambda ctx: {
             "create": f"{ctx.collection}_custom",
