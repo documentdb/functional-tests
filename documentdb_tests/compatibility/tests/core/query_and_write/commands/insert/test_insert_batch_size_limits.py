@@ -1,9 +1,11 @@
 """
 Insert batch size limit tests.
 
-Tests maxWriteBatchSize enforcement and document size rejection.
+Tests maxWriteBatchSize enforcement, document size rejection and the document size
+boundary.
 """
 
+import bson
 import pytest
 
 from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
@@ -14,6 +16,9 @@ from documentdb_tests.framework.assertions import assertResult, assertSuccessPar
 from documentdb_tests.framework.error_codes import BSON_OBJECT_TOO_LARGE_ERROR, INVALID_LENGTH_ERROR
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
+
+# The maximum BSON document size (hello.maxBsonObjectSize).
+MAX_BSON_DOCUMENT_SIZE = 16 * 1024 * 1024
 
 # Property [Document and Batch Rejection]: insert rejects an empty documents array,
 # a batch over the maximum batch size, and a document exceeding the BSON size limit.
@@ -73,4 +78,39 @@ def test_insert_large_batch_succeeds(collection):
         result,
         {"ok": 1.0, "n": 1000},
         msg="insert should succeed with a batch of 1000 documents.",
+    )
+
+
+# Property [Document Size Boundary]: a document of exactly the maximum BSON size is
+# stored, and the same document one byte larger is not stored. The rejection's error
+# code is checked by the document_exceeds_size_limit case above.
+@pytest.mark.insert
+def test_insert_at_limit_document_stored_over_limit_document_not(collection):
+    """Test insert stores a document at the size limit and not one a byte larger."""
+    overhead = len(bson.encode({"_id": 1, "payload": ""}))
+    at_limit = {"_id": 1, "payload": "x" * (MAX_BSON_DOCUMENT_SIZE - overhead)}
+    over_limit = {"_id": 2, "payload": "x" * (MAX_BSON_DOCUMENT_SIZE - overhead + 1)}
+    stored = execute_command(collection, {"insert": collection.name, "documents": [at_limit]})
+    rejected = execute_command(collection, {"insert": collection.name, "documents": [over_limit]})
+    found = execute_command(
+        collection, {"find": collection.name, "projection": {"_id": 1}, "sort": {"_id": 1}}
+    )
+    failed = next((r for r in (stored, rejected, found) if isinstance(r, Exception)), None)
+    result = failed or {
+        "at_limit_n": stored["n"],
+        "over_limit_n": rejected["n"],
+        "over_limit_rejected": bool(rejected.get("writeErrors")),
+        "stored": found["cursor"]["firstBatch"],
+    }
+    assertResult(
+        result,
+        expected={
+            "at_limit_n": 1,
+            "over_limit_n": 0,
+            "over_limit_rejected": True,
+            "stored": [{"_id": 1}],
+        },
+        msg="insert should store a document of exactly the maximum BSON size and reject "
+        "the same document one byte larger without storing it",
+        raw_res=True,
     )
