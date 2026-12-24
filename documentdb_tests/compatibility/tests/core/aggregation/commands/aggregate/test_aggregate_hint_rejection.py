@@ -449,6 +449,18 @@ AGGREGATE_HINT_DIRECTION_REJECTION_TESTS: list[CommandTestCase] = [
         error_code=BAD_VALUE_ERROR,
         msg="aggregate should reject $natural with value other than 1 or -1",
     ),
+    CommandTestCase(
+        "hint_reject_natural_string_value",
+        docs=[{"_id": 1, "x": 10}],
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [],
+            "cursor": {},
+            "hint": {"$natural": "a"},
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="aggregate should reject a string $natural direction",
+    ),
 ]
 
 # Property [Hint Non-Matching Index Rejection]: hints referencing indexes that

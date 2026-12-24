@@ -117,6 +117,15 @@ LOGICAL_TESTS: list[FilteredUpdateTestCase] = [
         expected={"_id": 1, "arr": [99, 99, 99, 4, 5]},
         msg="arrayFilters with $not should match elements not meeting condition",
     ),
+    FilteredUpdateTestCase(
+        "and_of_conditions_on_one_identifier_applies",
+        setup_docs=[{"_id": 1, "scores": [10, 20, 30, 40]}],
+        query={"_id": 1},
+        update={"$set": {"scores.$[v]": 0}},
+        array_filters=[{"$and": [{"v": {"$gte": 20}}, {"v": {"$lte": 30}}]}],
+        expected={"_id": 1, "scores": [10, 0, 0, 40]},
+        msg="arrayFilters explicit $and on one identifier should match elements meeting both",
+    ),
 ]
 
 
