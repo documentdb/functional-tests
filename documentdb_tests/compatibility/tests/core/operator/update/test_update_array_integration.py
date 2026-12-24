@@ -14,7 +14,10 @@ from documentdb_tests.compatibility.tests.core.operator.update.utils.update_test
     UpdateTestCase,
 )
 from documentdb_tests.framework.assertions import assertFailureCode, assertSuccess
-from documentdb_tests.framework.error_codes import BAD_VALUE_ERROR
+from documentdb_tests.framework.error_codes import (
+    BAD_VALUE_ERROR,
+    CONFLICTING_UPDATE_OPERATORS_ERROR,
+)
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 
@@ -236,6 +239,15 @@ POSITIONAL_FILTERED_TESTS: list[FilteredUpdateTestCase] = [
         expected={"_id": 1, "a": [0, 0, 0], "b": [10, 99, 99]},
         msg="$[] and $[<id>] on different fields in same update should both work",
     ),
+    FilteredUpdateTestCase(
+        "positional_all_with_filtered_positional_allowed",
+        setup_docs=[{"_id": 1, "rows": [{"h": 1, "w": 2}, {"h": 3, "w": 4}]}],
+        query={"_id": 1},
+        update={"$set": {"rows.$[].h": 0, "rows.$[r].w": 7}},
+        array_filters=[{"r.w": {"$gt": 3}}],
+        expected={"_id": 1, "rows": [{"h": 0, "w": 2}, {"h": 0, "w": 7}]},
+        msg="$[] and $[<id>] under one array should update all and the matching elements",
+    ),
 ]
 
 POSITIONAL_FILTERED_ERROR_TESTS: list[FilteredUpdateTestCase] = [
@@ -247,6 +259,26 @@ POSITIONAL_FILTERED_ERROR_TESTS: list[FilteredUpdateTestCase] = [
         array_filters=[{"elem.a": {"$gte": 1}}],
         error_code=BAD_VALUE_ERROR,
         msg="$rename with $[<id>] should fail (source field may not be dynamic)",
+    ),
+    FilteredUpdateTestCase(
+        "positional_dollar_with_filtered_positional_errors",
+        setup_docs=[{"_id": 1, "rows": [{"h": 1, "w": 2}, {"h": 3, "w": 4}]}],
+        query={"_id": 1, "rows.h": 1},
+        update={"$set": {"rows.$.h": 9, "rows.$[r].w": 0}},
+        array_filters=[{"r.h": {"$gt": 0}}],
+        error_code=CONFLICTING_UPDATE_OPERATORS_ERROR,
+        msg="$[<id>] next to a positional $ path under one array should fail with error 40",
+    ),
+]
+
+POSITIONAL_ALL_ERROR_TESTS: list[UpdateTestCase] = [
+    UpdateTestCase(
+        "positional_dollar_with_positional_all_errors",
+        setup_docs=[{"_id": 1, "rows": [{"h": 1, "w": 2}, {"h": 3, "w": 4}]}],
+        query={"_id": 1, "rows.h": 1},
+        update={"$set": {"rows.$.h": 9, "rows.$[].w": 0}},
+        error_code=CONFLICTING_UPDATE_OPERATORS_ERROR,
+        msg="$[] next to a positional $ path under one array should fail with error 40",
     ),
 ]
 
@@ -301,6 +333,17 @@ def test_positional_filtered_integration_errors(collection, test):
         "update": collection.name,
         "updates": [{"q": test.query, "u": test.update, "arrayFilters": test.array_filters}],
     }
+    result = execute_command(collection, command)
+    assertFailureCode(result, test.error_code, msg=test.msg)
+
+
+@pytest.mark.parametrize("test", pytest_params(POSITIONAL_ALL_ERROR_TESTS))
+def test_positional_all_integration_errors(collection, test):
+    """Test $[] integration error cases."""
+    if test.setup_docs:
+        collection.insert_many(test.setup_docs)
+
+    command = {"update": collection.name, "updates": [{"q": test.query, "u": test.update}]}
     result = execute_command(collection, command)
     assertFailureCode(result, test.error_code, msg=test.msg)
 

@@ -3,8 +3,8 @@ Tests for $expr in $match stage.
 
 Covers $expr basic matching, combined with regular query operators,
 $and with multiple $expr, truthiness, error handling, implicit array
-behavior, $match with $expr after other pipeline stages, and $$ROOT
-inside $expr.
+behavior, $match with $expr after other pipeline stages, $$ROOT
+inside $expr, and text score metadata read with no $text.
 """
 
 from documentdb_tests.framework.assertions import (
@@ -12,6 +12,7 @@ from documentdb_tests.framework.assertions import (
     assertSuccess,
 )
 from documentdb_tests.framework.error_codes import (
+    QUERY_METADATA_NOT_AVAILABLE_ERROR,
     UNRECOGNIZED_EXPRESSION_ERROR,
 )
 from documentdb_tests.framework.executor import execute_command
@@ -214,3 +215,22 @@ def test_expr_match_with_root(collection):
         },
     )
     assertSuccess(result, [{"_id": 1, "a": 5, "b": 3}])
+
+
+def test_expr_match_text_score_without_text(collection):
+    """Test $expr reading textScore metadata in $match with no $text query."""
+    collection.insert_many([{"_id": 1, "t": "w"}, {"_id": 2, "t": "v"}])
+    collection.create_index([("t", "text")])
+    result = execute_command(
+        collection,
+        {
+            "aggregate": collection.name,
+            "pipeline": [{"$match": {"$expr": {"$gt": [{"$meta": "textScore"}, 0]}}}],
+            "cursor": {},
+        },
+    )
+    assertFailureCode(
+        result,
+        QUERY_METADATA_NOT_AVAILABLE_ERROR,
+        msg="$expr reading textScore with no $text should fail with error 40218",
+    )

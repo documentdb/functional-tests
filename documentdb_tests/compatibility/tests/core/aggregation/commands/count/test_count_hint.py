@@ -182,6 +182,18 @@ COUNT_HINT_BEHAVIOR_TESTS: list[CommandTestCase] = [
         expected={"n": 3, "ok": 1.0},
         msg="count with partial filter index hint should only count documents matching the filter",
     ),
+    CommandTestCase(
+        "hint_with_in_regex_query",
+        docs=[{"_id": 1, "v": "ab"}, {"_id": 2, "v": "ba"}, {"_id": 3, "v": "cab"}],
+        indexes=[IndexModel([("v", 1)], name="v_1")],
+        command=lambda ctx: {
+            "count": ctx.collection,
+            "query": {"v": {"$in": [Regex("^a")]}},
+            "hint": "v_1",
+        },
+        expected={"n": 1, "ok": 1.0},
+        msg="count with an index hint should count only the string that a regex inside $in matches",
+    ),
 ]
 
 # Property [Hint Validation Errors]: invalid hint values produce an error.
