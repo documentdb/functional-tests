@@ -5,7 +5,7 @@ The documents are inserted first, so the whole build runs over stored data.
 
 import pytest
 
-from documentdb_tests.framework.assertions import assertSuccessPartial
+from documentdb_tests.framework.assertions import assertSuccess, assertSuccessPartial
 from documentdb_tests.framework.executor import execute_command
 
 pytestmark = pytest.mark.index
@@ -49,3 +49,36 @@ def test_createIndexes_compound_index_on_sixty_thousand_documents(collection):
         },
     )
     assertSuccessPartial(result, {"n": 1}, msg="The built compound index should find one match")
+
+
+def test_createIndexes_array_of_arrays_inner_array_equality(collection):
+    """Test that an index built over stored arrays of arrays finds a document by inner array."""
+    collection.insert_many(
+        [
+            {"_id": 1, "a": [[1, 2], [3, 4]]},
+            {"_id": 2, "a": [[5, 6]]},
+            {"_id": 3, "a": [1, 2]},
+            {"_id": 4, "a": [[1, 2]]},
+            {"_id": 5, "a": []},
+            {"_id": 6, "a": [[]]},
+        ]
+    )
+    execute_command(
+        collection,
+        {"createIndexes": collection.name, "indexes": [{"key": {"a": 1}, "name": "idx"}]},
+    )
+    result = execute_command(
+        collection,
+        {
+            "find": collection.name,
+            "filter": {"a": [1, 2]},
+            "hint": "idx",
+            "sort": {"_id": 1},
+            "projection": {"_id": 1},
+        },
+    )
+    assertSuccess(
+        result,
+        [{"_id": 1}, {"_id": 3}, {"_id": 4}],
+        msg="The built index should find the documents that hold the inner array",
+    )
