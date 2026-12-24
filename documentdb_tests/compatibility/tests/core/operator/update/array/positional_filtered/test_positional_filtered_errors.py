@@ -1,7 +1,8 @@
 """Tests for $[<identifier>] error cases and restrictions.
 
 Covers: identifier naming rules, upsert behavior, missing arrayFilters,
-identifier mismatch, restricted operators in arrayFilters, and non-array fields.
+identifier mismatch, restricted operators in arrayFilters, an arrayFilters
+entry that names two identifiers, and non-array fields.
 """
 
 import pytest
@@ -10,7 +11,11 @@ from documentdb_tests.compatibility.tests.core.operator.update.array.positional_
     FilteredUpdateTestCase,
 )
 from documentdb_tests.framework.assertions import assertFailureCode
-from documentdb_tests.framework.error_codes import BAD_VALUE_ERROR
+from documentdb_tests.framework.error_codes import (
+    BAD_VALUE_ERROR,
+    FAILED_TO_PARSE_ERROR,
+    QUERY_FEATURE_NOT_ALLOWED,
+)
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 
@@ -73,6 +78,28 @@ RESTRICTED_OPERATOR_TESTS: list[FilteredUpdateTestCase] = [
         error_code=BAD_VALUE_ERROR,
         msg="arrayFilters with $text should fail",
     ),
+    FilteredUpdateTestCase(
+        "jsonSchema_in_arrayFilters_errors",
+        setup_docs=[{"_id": 1, "marks": [4, 5, 6]}],
+        query={"_id": 1},
+        update={"$set": {"marks.$[m]": 0}},
+        array_filters=[{"$jsonSchema": {}}],
+        error_code=QUERY_FEATURE_NOT_ALLOWED,
+        msg="arrayFilters with $jsonSchema should fail with error 224",
+    ),
+]
+
+
+TWO_IDENTIFIER_TESTS: list[FilteredUpdateTestCase] = [
+    FilteredUpdateTestCase(
+        "and_two_identifiers_errors",
+        setup_docs=[{"_id": 1, "marks": [4, 5, 6]}],
+        query={"_id": 1},
+        update={"$set": {"marks.$[m]": 0}},
+        array_filters=[{"$and": [{"m": {"$gt": 4}}, {"k": {"$lt": 6}}]}],
+        error_code=FAILED_TO_PARSE_ERROR,
+        msg="arrayFilters $and over two identifiers should fail with error 9",
+    ),
 ]
 
 
@@ -94,6 +121,7 @@ ALL_ERROR_TESTS = (
     + UPSERT_ERROR_TESTS
     + IDENTIFIER_NAMING_ERROR_TESTS
     + RESTRICTED_OPERATOR_TESTS
+    + TWO_IDENTIFIER_TESTS
     + NON_ARRAY_FIELD_TESTS
 )
 

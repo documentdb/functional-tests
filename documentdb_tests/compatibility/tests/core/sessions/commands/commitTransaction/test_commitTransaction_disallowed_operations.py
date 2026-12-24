@@ -112,6 +112,17 @@ def test_command_disallowed_in_transaction(collection, test):
 # collection via the aggregate command).
 DISALLOWED_AGGREGATION_STAGES: list[CommandTestCase] = [
     CommandTestCase(
+        "changeStream",
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [{"$changeStream": {}}],
+            "cursor": {},
+        },
+        error_code=OPERATION_NOT_SUPPORTED_IN_TRANSACTION_ERROR,
+        msg="$changeStream is not supported inside a transaction",
+        marks=(pytest.mark.requires(change_streams=True),),
+    ),
+    CommandTestCase(
         "out",
         command=lambda ctx: {
             "aggregate": ctx.collection,
