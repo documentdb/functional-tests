@@ -1,7 +1,8 @@
 """Tests for valid TTL index creation via createIndexes.
 
-Validates allowed key patterns, special index types, and valid
-expireAfterSeconds boundary values.
+Validates allowed key patterns, special index types, valid
+expireAfterSeconds boundary values, and that a key field named
+expireAfterSeconds does not set the TTL option.
 """
 
 import pytest
@@ -10,7 +11,7 @@ from bson import Decimal128, Int64
 from documentdb_tests.compatibility.tests.core.indexes.commands.utils.index_test_case import (
     IndexTestCase,
 )
-from documentdb_tests.framework.assertions import assertSuccessPartial
+from documentdb_tests.framework.assertions import assertSuccess, assertSuccessPartial
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
@@ -119,4 +120,26 @@ def test_ttl_create_success(collection, test):
     )
     assertSuccessPartial(
         result, {"ok": 1.0, "numIndexesBefore": 1, "numIndexesAfter": 2}, msg=test.msg
+    )
+
+
+def test_ttl_option_name_as_index_key(collection):
+    """Test an index key named expireAfterSeconds does not make a TTL index."""
+    execute_command(
+        collection,
+        {
+            "createIndexes": collection.name,
+            "indexes": [{"key": {"d": 1, "expireAfterSeconds": 1}, "name": "d_1_eas_1"}],
+        },
+    )
+    result = execute_command(collection, {"listIndexes": collection.name})
+    assertSuccess(
+        result,
+        [{"key": {"d": 1, "expireAfterSeconds": 1}, "has_ttl_option": False}],
+        transform=lambda docs: [
+            {"key": d["key"], "has_ttl_option": "expireAfterSeconds" in d}
+            for d in docs
+            if d["name"] == "d_1_eas_1"
+        ],
+        msg="An index keyed on a field named expireAfterSeconds should have no TTL option",
     )
