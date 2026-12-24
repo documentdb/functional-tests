@@ -401,6 +401,7 @@ core,query-planning,commands,-,-,planCacheListFilters
 core,query-planning,commands,-,-,planCacheSetFilter
 core,query-planning,commands,-,-,removeQuerySettings
 core,query-planning,commands,-,-,setQuerySettings
+core,sessions,-,-,-,retryable_writes
 core,sessions,commands,-,-,abortTransaction
 core,sessions,commands,-,-,commitTransaction
 core,sessions,commands,-,-,endSessions
