@@ -19,6 +19,7 @@ from documentdb_tests.framework.error_codes import (
     DISTINCT_TOO_BIG_ERROR,
     FAILED_TO_PARSE_ERROR,
     INVALID_OPTIONS_ERROR,
+    JSON_SCHEMA_FIELD_UNKNOWN_ERROR,
     KEY_FIELD_NULL_BYTE_ERROR,
     TYPE_MISMATCH_ERROR,
     UNRECOGNIZED_COMMAND_FIELD_ERROR,
@@ -144,6 +145,7 @@ DISTINCT_WRITE_CONCERN_TESTS: list[CommandTestCase] = [
             ("j_true", {"j": True}),
             ("wtimeout", {"wtimeout": 1000}),
             ("empty_doc", {}),
+            ("w_unknown_tag", {"w": "no_such_tag"}),
         ]
     ],
     CommandTestCase(
@@ -289,6 +291,44 @@ DISTINCT_BSON_SIZE_LIMIT_TESTS: list[CommandTestCase] = [
     ),
 ]
 
+# Property [JSON Schema Field Rejection]: a top-level jsonSchema field is rejected as
+# an unrecognized field.
+DISTINCT_JSON_SCHEMA_TESTS: list[CommandTestCase] = [
+    CommandTestCase(
+        "json_schema_field",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "distinct": ctx.collection,
+            "key": "x",
+            "jsonSchema": {"required": ["x"]},
+        },
+        error_code=JSON_SCHEMA_FIELD_UNKNOWN_ERROR,
+        msg="distinct should reject a top-level jsonSchema field as unrecognized",
+    ),
+]
+
+# Property [Foreign Option Rejection]: distinct rejects each find-only option (the
+# cursor flags, min and max) as an unknown field.
+DISTINCT_FOREIGN_OPTION_TESTS: list[CommandTestCase] = [
+    CommandTestCase(
+        f"foreign_option_{tid}",
+        docs=[{"_id": 1, "x": "a"}],
+        command={"key": "x", name: val},
+        error_code=UNRECOGNIZED_COMMAND_FIELD_ERROR,
+        msg=f"distinct should reject the find-only option {name} as an unknown field",
+    )
+    for tid, name, val in [
+        ("return_key", "returnKey", True),
+        ("show_record_id", "showRecordId", True),
+        ("tailable", "tailable", True),
+        ("oplog_replay", "oplogReplay", True),
+        ("no_cursor_timeout", "noCursorTimeout", True),
+        ("await_data", "awaitData", True),
+        ("min", "min", {"x": "a"}),
+        ("max", "max", {"x": "z"}),
+    ]
+]
+
 DISTINCT_COMMAND_ERROR_TESTS: list[CommandTestCase] = (
     DISTINCT_QUERY_ERROR_TESTS
     + DISTINCT_KEY_NULL_BYTE_TESTS
@@ -296,6 +336,7 @@ DISTINCT_COMMAND_ERROR_TESTS: list[CommandTestCase] = (
     + DISTINCT_WRITE_CONCERN_TESTS
     + DISTINCT_MAXTIMEMS_ERROR_TESTS
     + DISTINCT_BSON_SIZE_LIMIT_TESTS
+    + DISTINCT_JSON_SCHEMA_TESTS
 )
 
 
@@ -314,4 +355,21 @@ def test_distinct_command_errors(
         msg=test.msg,
         raw_res=True,
         ignore_order_in=test.ignore_order_in,
+    )
+
+
+@pytest.mark.parametrize("test", pytest_params(DISTINCT_FOREIGN_OPTION_TESTS))
+def test_distinct_foreign_options(
+    database_client: Any, collection: Any, test: CommandTestCase
+) -> None:
+    """Test distinct command rejection of find-only options."""
+    collection = test.prepare(database_client, collection)
+    ctx = CommandContext.from_collection(collection)
+    command = {"distinct": collection.name, **test.build_command(ctx)}
+    result = execute_command(collection, command)
+    assertResult(
+        result,
+        error_code=test.error_code,
+        msg=test.msg,
+        raw_res=True,
     )

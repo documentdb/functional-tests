@@ -22,6 +22,7 @@ from documentdb_tests.compatibility.tests.core.operator.stages.utils.stage_test_
     populate_collection,
 )
 from documentdb_tests.framework.assertions import assertResult
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.error_codes import (
     LET_UNDEFINED_VARIABLE_ERROR,
     REPLACE_ROOT_NON_OBJECT_ERROR,
@@ -171,6 +172,18 @@ REPLACEWITH_NULL_MISSING_TESTS: list[StageTestCase] = [
     ),
 ]
 
+# Property [Undefined Value Rejection]: an argument of the BSON undefined type is rejected as a
+# non-object with no coercion.
+REPLACEWITH_UNDEFINED_VALUE_TESTS: list[StageTestCase] = [
+    StageTestCase(
+        "undefined_bare_argument",
+        docs=[{"_id": 1, "a": 1}],
+        pipeline=[build_raw_bson_undefined_doc([("$replaceWith", BSON_UNDEFINED)])],
+        error_code=REPLACE_ROOT_NON_OBJECT_ERROR,
+        msg="$replaceWith should reject a bare undefined argument with no coercion",
+    ),
+]
+
 # Property [Undefined Variable Rejection]: an argument referencing a variable
 # that is not defined in scope is rejected with an undefined-variable error
 # rather than the non-object error, taking a distinct code path from a value
@@ -197,6 +210,7 @@ REPLACEWITH_NON_OBJECT_ERROR_TESTS: list[StageTestCase] = (
     + REPLACEWITH_ARRIVAL_PATH_TESTS
     + REPLACEWITH_ARRAY_TESTS
     + REPLACEWITH_NULL_MISSING_TESTS
+    + REPLACEWITH_UNDEFINED_VALUE_TESTS
     + REPLACEWITH_UNDEFINED_VARIABLE_TESTS
 )
 
