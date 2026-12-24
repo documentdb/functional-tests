@@ -140,6 +140,17 @@ BAD_VALUE_TESTS: list[CommandTestCase] = [
         msg="hint referencing non-existent index should fail with BadValue",
     ),
     CommandTestCase(
+        "hint-natural-string-value",
+        docs=[{"_id": 1, "x": 10}],
+        command={
+            "query": {"_id": 1},
+            "update": {"$set": {"x": 20}},
+            "hint": {"$natural": "a"},
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="hint with a string $natural direction should fail with BadValue",
+    ),
+    CommandTestCase(
         "maxTimeMS-negative",
         docs=[{"_id": 1}],
         command={
