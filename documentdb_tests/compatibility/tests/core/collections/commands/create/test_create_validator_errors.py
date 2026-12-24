@@ -157,7 +157,8 @@ CREATE_VALIDATOR_DATABASE_RESTRICTION_ERROR_TESTS: list[CommandTestCase] = [
 
 # Property [Validator $jsonSchema Errors]: unknown keywords, 'integer'
 # type, and both 'type' and 'bsonType' in $jsonSchema produce
-# FAILED_TO_PARSE_ERROR.
+# FAILED_TO_PARSE_ERROR; a $jsonSchema that is not a document produces
+# TYPE_MISMATCH_ERROR.
 CREATE_VALIDATOR_JSON_SCHEMA_ERROR_TESTS: list[CommandTestCase] = [
     CommandTestCase(
         id="validator_json_schema_unknown_keyword",
@@ -187,6 +188,15 @@ CREATE_VALIDATOR_JSON_SCHEMA_ERROR_TESTS: list[CommandTestCase] = [
         },
         error_code=FAILED_TO_PARSE_ERROR,
         msg="$jsonSchema with both 'type' and 'bsonType' should fail",
+    ),
+    CommandTestCase(
+        id="validator_json_schema_not_object",
+        command=lambda ctx: {
+            "create": f"{ctx.collection}_custom",
+            "validator": {"$jsonSchema": 5},
+        },
+        error_code=TYPE_MISMATCH_ERROR,
+        msg="$jsonSchema that is not a document should fail",
     ),
 ]
 
