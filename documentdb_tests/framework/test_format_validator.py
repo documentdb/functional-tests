@@ -36,6 +36,7 @@ def validate_test_format(file_path: str) -> list[str]:
             "execute_admin_with_retry_command",
             "execute_command_until",
             "run_window_operator",
+            "send_message",
         ]
     )
 

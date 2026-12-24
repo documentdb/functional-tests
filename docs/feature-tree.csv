@@ -401,6 +401,7 @@ core,query-planning,commands,-,-,planCacheListFilters
 core,query-planning,commands,-,-,planCacheSetFilter
 core,query-planning,commands,-,-,removeQuerySettings
 core,query-planning,commands,-,-,setQuerySettings
+core,sessions,-,-,-,retryable_writes
 core,sessions,commands,-,-,abortTransaction
 core,sessions,commands,-,-,commitTransaction
 core,sessions,commands,-,-,endSessions
@@ -409,6 +410,8 @@ core,sessions,commands,-,-,killAllSessionsByPattern
 core,sessions,commands,-,-,killSessions
 core,sessions,commands,-,-,refreshSessions
 core,sessions,commands,-,-,startSession
+core,wire_protocol,-,-,-,op_msg
+core,wire_protocol,-,-,-,op_query
 system,administration,commands,-,-,autoCompact
 system,administration,commands,-,-,compactStructuredEncryptionData
 system,administration,commands,-,-,currentOp

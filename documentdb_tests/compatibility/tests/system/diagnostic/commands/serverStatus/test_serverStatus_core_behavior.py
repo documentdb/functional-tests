@@ -259,3 +259,19 @@ def test_serverStatus_cross_database_same_core_fields(collection):
         raw_res=True,
         msg="serverStatus should return the same core fields regardless of database",
     )
+
+
+# Property [Document Metrics]: metrics.document.returned counts the documents a query returns.
+def test_serverStatus_document_returned_grows_after_find(collection):
+    """Verify serverStatus metrics.document.returned grows after a find returns a document."""
+    collection.insert_one({"_id": 1})
+    before = execute_admin_command(collection, {"serverStatus": 1})
+    execute_command(collection, {"find": collection.name, "filter": {}})
+    after = execute_admin_command(collection, {"serverStatus": 1})
+    returned_before = before["metrics"]["document"]["returned"]
+    assertProperties(
+        after,
+        {"metrics.document.returned": Gte(returned_before + 1)},
+        raw_res=True,
+        msg="serverStatus should count the document a find returned in metrics.document.returned",
+    )
