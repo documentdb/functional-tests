@@ -59,6 +59,16 @@ def _find(flt):
     }
 
 
+def _hinted_find(flt, hint):
+    return lambda ctx: {
+        "find": ctx.collection,
+        "filter": flt,
+        "hint": hint,
+        "projection": {"_id": 1},
+        "sort": {"_id": 1},
+    }
+
+
 def _near_find(flt):
     return lambda ctx: {"find": ctx.collection, "filter": flt, "projection": {"_id": 1}}
 
@@ -220,6 +230,14 @@ GEO_PARTIAL_DOCS = [
 ]
 GEO_PARTIAL_QUERY = {"k": 1, "loc": {"$geoWithin": {"$geometry": GEO_FILTER_SQUARE}}}
 
+REGION = _square(0, 20)
+REGION_DOCS = [
+    {"_id": 1, "k": 1, "loc": _point(5, 5)},
+    {"_id": 2, "k": 1, "loc": _point(15, 15)},
+    {"_id": 3, "k": 1, "loc": _point(40, 40)},
+    {"_id": 4, "k": 2, "loc": _point(6, 6)},
+]
+
 PARTIAL_TESTS: list[CommandTestCase] = [
     CommandTestCase(
         id="partial_2dsphere_index_invalid_geometry_outside_filter",
@@ -304,6 +322,68 @@ PARTIAL_TESTS: list[CommandTestCase] = [
         command=_find(GEO_PARTIAL_QUERY),
         expected=[{"_id": 1}, {"_id": 2}],
         msg="Should return both k=1 documents after one moves into the polygon",
+    ),
+    CommandTestCase(
+        id="partial_geoWithin_scalar_index_hinted_region_docs",
+        indexes=[
+            IndexModel(
+                [("k", 1)],
+                name="k_in_region",
+                partialFilterExpression={"loc": {"$geoWithin": {"$geometry": REGION}}},
+            )
+        ],
+        docs=REGION_DOCS,
+        command=_hinted_find({"k": 1}, "k_in_region"),
+        expected=[{"_id": 1}, {"_id": 2}],
+        msg="Should return only the k=1 documents inside the region from the hinted partial index",
+    ),
+    CommandTestCase(
+        id="partial_geoWithin_2dsphere_index_hinted_region_docs",
+        indexes=[
+            IndexModel(
+                [("loc", "2dsphere")],
+                name="loc_in_region",
+                partialFilterExpression={"loc": {"$geoWithin": {"$geometry": REGION}}},
+            )
+        ],
+        docs=REGION_DOCS,
+        command=_hinted_find(
+            {"loc": {"$geoWithin": {"$geometry": _square(-50, 50)}}}, "loc_in_region"
+        ),
+        expected=[{"_id": 1}, {"_id": 2}, {"_id": 4}],
+        msg="Should leave out the document outside the filter region from the hinted index",
+    ),
+    CommandTestCase(
+        id="partial_centerSphere_filter_hinted_geometry_query",
+        indexes=[
+            IndexModel(
+                [("loc", "2dsphere")],
+                name="loc_near_city",
+                partialFilterExpression={
+                    "loc": {"$geoWithin": {"$centerSphere": [[2.35, 48.85], 5 / 3963.2]}}
+                },
+            )
+        ],
+        docs=[
+            {"_id": 1, "loc": [2.36, 48.86]},
+            {"_id": 2, "loc": [2.9, 49.4]},
+            {"_id": 3, "loc": [2.34, 48.84]},
+        ],
+        command=_hinted_find(
+            {
+                "loc": {
+                    "$geoWithin": {
+                        "$geometry": {
+                            "type": "Polygon",
+                            "coordinates": [[[2, 48], [2, 50], [3, 50], [3, 48], [2, 48]]],
+                        }
+                    }
+                }
+            },
+            "loc_near_city",
+        ),
+        expected=[{"_id": 1}, {"_id": 3}],
+        msg="Should leave out the point outside the circle filter from a hinted index",
     ),
 ]
 
