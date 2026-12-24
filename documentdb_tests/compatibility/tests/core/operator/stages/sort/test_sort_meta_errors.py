@@ -50,6 +50,13 @@ SORT_META_EXTRA_KEYS_ERROR_TESTS: list[StageTestCase] = [
         error_code=FAILED_TO_PARSE_ERROR,
         msg="$sort should reject extra keys in a $meta sort specification",
     ),
+    StageTestCase(
+        "meta_textscore_extra_keys",
+        docs=[{"_id": 1, "v": 1}],
+        pipeline=[{"$sort": {"v": {"$meta": "textScore", "extra": 1}}}],
+        error_code=FAILED_TO_PARSE_ERROR,
+        msg="$sort should reject extra keys in a textScore $meta sort specification",
+    ),
 ]
 
 # Property [$meta Invalid Value Error]: invalid $meta values including

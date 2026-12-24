@@ -29,7 +29,8 @@ class FieldValidationTest(BaseTestCase):
 
 
 # Property [Command Field Rejection]: update command rejects invalid BSON types for
-# the collection name field, query field, update field, let field, and unknown fields.
+# the collection name field, query field, update field, let field, and unknown fields,
+# and rejects an update statement missing its q or u field.
 TESTS: list[FieldValidationTest] = [
     FieldValidationTest(
         "update_field_rejects_int",
@@ -74,6 +75,12 @@ TESTS: list[FieldValidationTest] = [
         msg="update should reject update statement missing q field.",
     ),
     FieldValidationTest(
+        "missing_u_field",
+        command=None,
+        error_code=MISSING_FIELD_ERROR,
+        msg="update should reject an update statement missing its u field.",
+    ),
+    FieldValidationTest(
         "unrecognized_field",
         command=None,
         error_code=UNRECOGNIZED_COMMAND_FIELD_ERROR,
@@ -108,6 +115,7 @@ _DYNAMIC_COMMANDS = {
         "updates": [{"q": {"_id": 1}, "u": "invalid"}],
     },
     "missing_q_field": lambda n: {"update": n, "updates": [{"u": {"$set": {"x": 1}}}]},
+    "missing_u_field": lambda n: {"update": n, "updates": [{"q": {"_id": 1}}]},
     "unrecognized_field": lambda n: {
         "update": n,
         "updates": [{"q": {"_id": 1}, "u": {"$set": {"x": 1}}}],
