@@ -11,6 +11,7 @@ from documentdb_tests.compatibility.tests.core.operator.stages.utils.stage_test_
     StageTestCase,
 )
 from documentdb_tests.framework.assertions import assertResult
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.error_codes import (
     SAMPLE_SIZE_MISSING_ERROR,
     SAMPLE_SIZE_NOT_NUMERIC_ERROR,
@@ -156,6 +157,13 @@ SAMPLE_TYPE_STRICTNESS_ERROR_TESTS: list[StageTestCase] = [
         pipeline=[{"$sample": {"size": MaxKey()}}],
         error_code=SAMPLE_SIZE_NOT_NUMERIC_ERROR,
         msg="$sample should reject MaxKey as size",
+    ),
+    StageTestCase(
+        "type_undefined",
+        docs=[{"_id": 1}],
+        pipeline=[{"$sample": build_raw_bson_undefined_doc([("size", BSON_UNDEFINED)])}],
+        error_code=SAMPLE_SIZE_NOT_NUMERIC_ERROR,
+        msg="$sample should reject undefined as size",
     ),
     StageTestCase(
         "type_expression_subdocument",

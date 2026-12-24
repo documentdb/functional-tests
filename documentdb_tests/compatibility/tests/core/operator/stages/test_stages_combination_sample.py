@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from documentdb_tests.compatibility.tests.core.operator.stages.utils.stage_test_case import (
@@ -10,6 +12,7 @@ from documentdb_tests.compatibility.tests.core.operator.stages.utils.stage_test_
 )
 from documentdb_tests.framework.assertions import assertResult, assertSuccess
 from documentdb_tests.framework.executor import execute_command
+from documentdb_tests.framework.lazy_payload import lazy
 from documentdb_tests.framework.parametrize import pytest_params
 
 # Property [Pipeline Composition]: $sample composes correctly with other
@@ -48,6 +51,17 @@ SAMPLE_PIPELINE_COMPOSITION_TESTS: list[StageTestCase] = [
         ],
         expected=[{"n": 3}],
         msg="$sample followed by $sample should operate on the previous stage's output",
+    ),
+    StageTestCase(
+        "position_second_sample_smaller",
+        docs=[{"_id": i} for i in range(10)],
+        pipeline=[
+            {"$sample": {"size": 6}},
+            {"$sample": {"size": 2}},
+            {"$count": "n"},
+        ],
+        expected=[{"n": 2}],
+        msg="$sample followed by a smaller $sample should return the second stage's size",
     ),
     StageTestCase(
         "compose_limit",
@@ -223,8 +237,48 @@ SAMPLE_PIPELINE_COMPOSITION_TESTS: list[StageTestCase] = [
 ]
 
 
+_WIDE_PAYLOAD_LENGTH = 12000
+
+
+def _wide_docs() -> list[dict[str, Any]]:
+    return lazy(lambda: [{"_id": i, "payload": "q" * _WIDE_PAYLOAD_LENGTH} for i in range(300)])
+
+
+# Property [Whole Documents Through Other Stages]: documents with large field
+# values stay whole when $sample runs after another stage or after a larger
+# $sample.
+SAMPLE_WHOLE_DOCUMENT_COMPOSITION_TESTS: list[StageTestCase] = [
+    StageTestCase(
+        "large_values_whole_after_project",
+        docs=_wide_docs(),
+        pipeline=[
+            {"$project": {"payload": 1}},
+            {"$sample": {"size": 30}},
+            {"$sort": {"_id": 1}},
+            {"$group": {"_id": {"$strLenCP": "$payload"}, "n": {"$sum": 1}}},
+        ],
+        expected=[{"_id": _WIDE_PAYLOAD_LENGTH, "n": 30}],
+        msg="$sample after $project and before $sort should keep large string values whole",
+    ),
+    StageTestCase(
+        "large_values_whole_second_sample_smaller",
+        docs=_wide_docs(),
+        pipeline=[
+            {"$sample": {"size": 60}},
+            {"$sample": {"size": 30}},
+            {"$group": {"_id": {"$strLenCP": "$payload"}, "n": {"$sum": 1}}},
+        ],
+        expected=[{"_id": _WIDE_PAYLOAD_LENGTH, "n": 30}],
+        msg="$sample after a larger $sample should keep large string values whole",
+    ),
+]
+
+
 @pytest.mark.aggregate
-@pytest.mark.parametrize("test_case", pytest_params(SAMPLE_PIPELINE_COMPOSITION_TESTS))
+@pytest.mark.parametrize(
+    "test_case",
+    pytest_params(SAMPLE_PIPELINE_COMPOSITION_TESTS + SAMPLE_WHOLE_DOCUMENT_COMPOSITION_TESTS),
+)
 def test_stages_combination_sample(collection, test_case: StageTestCase):
     """Test $sample composing with other pipeline stages."""
     populate_collection(collection, test_case)

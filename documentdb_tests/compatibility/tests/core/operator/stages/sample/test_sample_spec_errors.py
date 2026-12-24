@@ -12,6 +12,7 @@ from documentdb_tests.compatibility.tests.core.operator.stages.utils.stage_test_
     StageTestCase,
 )
 from documentdb_tests.framework.assertions import assertResult
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.error_codes import (
     SAMPLE_SIZE_MISSING_ERROR,
     SAMPLE_SIZE_NOT_NUMERIC_ERROR,
@@ -82,6 +83,13 @@ SAMPLE_SPEC_NOT_OBJECT_ERROR_TESTS: list[StageTestCase] = [
         msg="$sample should reject a bare array as stage argument",
     ),
     StageTestCase(
+        "spec_bare_empty_array",
+        docs=[{"_id": 1}],
+        pipeline=[{"$sample": []}],
+        error_code=SAMPLE_SPEC_NOT_OBJECT_ERROR,
+        msg="$sample should reject a bare empty array as stage argument",
+    ),
+    StageTestCase(
         "spec_bare_objectid",
         docs=[{"_id": 1}],
         pipeline=[{"$sample": ObjectId("507f1f77bcf86cd799439011")}],
@@ -150,6 +158,13 @@ SAMPLE_SPEC_NOT_OBJECT_ERROR_TESTS: list[StageTestCase] = [
         pipeline=[{"$sample": MaxKey()}],
         error_code=SAMPLE_SPEC_NOT_OBJECT_ERROR,
         msg="$sample should reject a bare MaxKey as stage argument",
+    ),
+    StageTestCase(
+        "spec_bare_undefined",
+        docs=[{"_id": 1}],
+        pipeline=[build_raw_bson_undefined_doc([("$sample", BSON_UNDEFINED)])],
+        error_code=SAMPLE_SPEC_NOT_OBJECT_ERROR,
+        msg="$sample should reject a bare undefined as stage argument",
     ),
 ]
 
