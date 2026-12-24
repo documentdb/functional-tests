@@ -28,6 +28,36 @@ POLYGON2 = {
 }
 
 
+WINDOW = {
+    "$geometry": {
+        "type": "Polygon",
+        "coordinates": [[[8, 8], [13, 8], [13, 13], [8, 13], [8, 8]]],
+    }
+}
+
+CROSSING = {"$geometry": {"type": "LineString", "coordinates": [[39, -1], [41, 1]]}}
+
+STORED_POLYGONS = [
+    {
+        "_id": 1,
+        "g": {
+            "type": "Polygon",
+            "coordinates": [[[10, 10], [10, 11], [11, 11], [11, 10], [10, 10]]],
+        },
+    },
+    {
+        "_id": 2,
+        "g": {"type": "Polygon", "coordinates": [[[40, 0], [40, 1], [42, 1], [42, 0], [40, 0]]]},
+    },
+    {
+        "_id": 3,
+        "g": {
+            "type": "Polygon",
+            "coordinates": [[[-60, 20], [-30, 25], [-45, 20], [-60, 20]]],
+        },
+    },
+]
+
 LOGICAL_OPERATOR_TESTS: list[QueryTestCase] = [
     QueryTestCase(
         id="and_geo_with_non_geo",
@@ -149,6 +179,32 @@ LOGICAL_OPERATOR_TESTS: list[QueryTestCase] = [
             {"_id": 3, "loc": {"type": "Point", "coordinates": [60, 60]}, "name": "B"},
         ],
         msg="$and combining negated $geoWithin with equality match on non-geo field",
+    ),
+    QueryTestCase(
+        id="not_within_stored_polygons",
+        filter={"g": {"$not": {"$geoWithin": WINDOW}}},
+        doc=STORED_POLYGONS,
+        expected=[STORED_POLYGONS[1], STORED_POLYGONS[2]],
+        msg="$not with $geoWithin should return stored polygons that are not within the window",
+    ),
+    QueryTestCase(
+        id="and_not_within_not_intersects",
+        filter={
+            "$and": [
+                {"g": {"$not": {"$geoWithin": WINDOW}}},
+                {"g": {"$not": {"$geoIntersects": CROSSING}}},
+            ]
+        },
+        doc=STORED_POLYGONS,
+        expected=[STORED_POLYGONS[2]],
+        msg="$and of two negated geo operators should keep the polygon outside both regions",
+    ),
+    QueryTestCase(
+        id="nor_within_intersects",
+        filter={"$nor": [{"g": {"$geoWithin": WINDOW}}, {"g": {"$geoIntersects": CROSSING}}]},
+        doc=STORED_POLYGONS,
+        expected=[STORED_POLYGONS[2]],
+        msg="$nor of two geo operators should keep the polygon matching neither",
     ),
 ]
 
