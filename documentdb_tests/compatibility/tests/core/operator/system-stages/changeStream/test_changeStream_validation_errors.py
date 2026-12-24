@@ -430,8 +430,9 @@ CHANGESTREAM_RESUME_TOKEN_TYPE_ERROR_TESTS: list[StageTestCase] = [
 
 # Property [Resume Token Structure Rejection]: a resume-token object that fails
 # structure validation is rejected with an error reflecting the failure mode; a
-# missing or non-string _data, an empty-string _data, a non-hex or odd-length
-# _data, a well-formed-hex _data that decodes to a malformed KeyString, and a
+# missing or non-string _data, an empty-string _data, a non-hex (including an
+# embedded NUL) or odd-length _data, a well-formed-hex _data of any length that
+# decodes to a malformed KeyString, and a
 # wrong-type _typeBits each produce their own distinct error.
 CHANGESTREAM_RESUME_TOKEN_STRUCTURE_ERROR_TESTS: list[StageTestCase] = [
     StageTestCase(
@@ -461,6 +462,14 @@ CHANGESTREAM_RESUME_TOKEN_STRUCTURE_ERROR_TESTS: list[StageTestCase] = [
         ({"_data": "ZZ"}, FAILED_TO_PARSE_ERROR, "data_nonhex_letters"),
         ({"_data": "abc"}, FAILED_TO_PARSE_ERROR, "data_odd_length"),
         ({"_data": "00"}, KEYSTRING_UNKNOWN_TYPE_ERROR, "data_unknown_keystring_type"),
+        # A ten-byte all-zero token is rejected the same way as the one-byte one.
+        ({"_data": "00" * 10}, KEYSTRING_UNKNOWN_TYPE_ERROR, "data_ten_zero_bytes"),
+        # A NUL character between two runs of hex digits is not a hex digit.
+        (
+            {"_data": "82" + "0" * 18 + "\x00" + "0" * 19},
+            FAILED_TO_PARSE_ERROR,
+            "data_embedded_nul",
+        ),
         (
             {"_data": "00", "_typeBits": "x"},
             RESUME_TOKEN_TYPEBITS_WRONG_TYPE_ERROR,

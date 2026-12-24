@@ -171,6 +171,13 @@ POW_INSERT_TESTS: list[ExpressionTestCase] = [
         msg="Should reject base resolved from a composite array-path field lookup",
     ),
     ExpressionTestCase(
+        "array_path_exponent_rejected",
+        expression={"$pow": [3, "$m.n"]},
+        doc={"m": [{"n": 1}, {"n": 2}]},
+        error_code=POW_NON_NUMERIC_EXP_ERROR,
+        msg="Should reject exponent resolved from a composite array-path field lookup",
+    ),
+    ExpressionTestCase(
         "arity_array_wrapped_single_arg_field_refs",
         expression={"$pow": [["$x", "$y"]]},
         doc={"x": 2, "y": 3},

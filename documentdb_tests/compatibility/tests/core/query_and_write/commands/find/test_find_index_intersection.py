@@ -1,4 +1,8 @@
-"""Tests for find filters whose predicates sit on separately indexed fields."""
+"""Tests for find filters that combine indexed predicates.
+
+Covers an AND of predicates on separately indexed fields, and an indexed range ANDed with an
+$or whose arms use no index.
+"""
 
 from __future__ import annotations
 
@@ -147,7 +151,41 @@ FIND_INDEX_INTERSECTION_TESTS_0: list[CommandTestCase] = [
 ]
 
 
-FIND_INDEX_INTERSECTION_TESTS = FIND_INDEX_INTERSECTION_TESTS_0
+DOCS_3: list[dict[str, Any]] = [{"_id": i, "a": i, "b": i % 2, "c": i % 3} for i in range(12)]
+INDEXES_2: list[IndexModel] = [IndexModel([("a", ASCENDING)])]
+
+# Property [Indexed Predicate With Or]: an indexed range ANDed with an $or whose arms use
+# no index returns the documents in the range that match either arm, with or without a
+# hint for the index.
+FIND_INDEX_INTERSECTION_TESTS_1: list[CommandTestCase] = [
+    CommandTestCase(
+        "indexed_range_and_or_of_unindexed_arms_hint",
+        docs=DOCS_3,
+        indexes=INDEXES_2,
+        command={
+            "filter": {"a": {"$gte": 3}, "$or": [{"b": 1}, {"c": 0}]},
+            "projection": {"_id": 1},
+            "sort": {"_id": 1},
+            "hint": {"a": 1},
+        },
+        expected=[{"_id": i} for i in (3, 5, 6, 7, 9, 11)],
+        msg="Should return the documents in the range that match either $or arm",
+    ),
+    CommandTestCase(
+        "indexed_range_and_or_of_unindexed_arms",
+        docs=DOCS_3,
+        indexes=INDEXES_2,
+        command={
+            "filter": {"a": {"$gte": 3}, "$or": [{"b": 1}, {"c": 0}]},
+            "projection": {"_id": 1},
+            "sort": {"_id": 1},
+        },
+        expected=[{"_id": i} for i in (3, 5, 6, 7, 9, 11)],
+        msg="Should return the documents in the range that match either $or arm with no hint",
+    ),
+]
+
+FIND_INDEX_INTERSECTION_TESTS = FIND_INDEX_INTERSECTION_TESTS_0 + FIND_INDEX_INTERSECTION_TESTS_1
 
 
 @pytest.mark.find

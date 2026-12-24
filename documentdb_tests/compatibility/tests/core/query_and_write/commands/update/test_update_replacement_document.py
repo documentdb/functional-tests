@@ -8,7 +8,11 @@ from typing import Any
 import pytest
 
 from documentdb_tests.framework.assertions import assertResult, assertSuccess
-from documentdb_tests.framework.error_codes import FAILED_TO_PARSE_ERROR, IMMUTABLE_FIELD_ERROR
+from documentdb_tests.framework.error_codes import (
+    DOLLAR_PREFIXED_FIELD_NAME_ERROR,
+    FAILED_TO_PARSE_ERROR,
+    IMMUTABLE_FIELD_ERROR,
+)
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_case import BaseTestCase
@@ -34,7 +38,8 @@ def run_replace(collection, test: ReplaceTest):
 
 
 # Property [Replacement Semantics]: replacement document replaces all fields except _id,
-# preserves _id from original, and empty replacement clears all non-_id fields.
+# preserves _id from original, empty replacement clears all non-_id fields, and a
+# dollar-prefixed key nested inside a subdocument is stored.
 TESTS: list[ReplaceTest] = [
     ReplaceTest(
         "replaces_all_fields",
@@ -63,6 +68,13 @@ TESTS: list[ReplaceTest] = [
         updates=[{"q": {"_id": 1}, "u": {"_id": 1, "b": 2}}],
         expected_docs=[{"_id": 1, "b": 2}],
         msg="update with _id matching original should succeed.",
+    ),
+    ReplaceTest(
+        "nested_dollar_key_allowed",
+        setup_docs={"_id": 1, "label": "old"},
+        updates=[{"q": {"_id": 1}, "u": {"label": {"$tag": 1}}}],
+        expected_docs=[{"_id": 1, "label": {"$tag": 1}}],
+        msg="update should store a dollar-prefixed key nested inside a replacement subdocument.",
     ),
 ]
 
@@ -98,6 +110,13 @@ ERROR_TESTS: list[ReplaceErrorTest] = [
         updates=[{"q": {"a": 1}, "u": {"b": 2}, "multi": True}],
         error_code=FAILED_TO_PARSE_ERROR,
         msg="update should reject multi:true with replacement document.",
+    ),
+    ReplaceErrorTest(
+        "dollar_key_after_plain_key_errors",
+        setup_docs={"_id": 1, "label": "old"},
+        updates=[{"q": {"_id": 1}, "u": {"label": "new", "$tag": 1}}],
+        error_code=DOLLAR_PREFIXED_FIELD_NAME_ERROR,
+        msg="update should reject a top-level dollar-prefixed key in a replacement with error 52.",
     ),
 ]
 

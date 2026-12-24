@@ -87,23 +87,42 @@ class LockHoldingTransaction(LiveState):
 @dataclass(frozen=True)
 class ActiveGetMore(LiveState):
     """An active getMore: a find cursor iterated with a per-document sleep so the
-    getMore is still executing when $currentOp observes it."""
+    getMore is still executing when $currentOp observes it.
+
+    When comment is set it is added to the find command that opens the cursor.
+    """
+
+    comment: str | None = None
 
     @contextmanager
     def hold(self, collection) -> Iterator[None]:
         collection.insert_many([{"v": i} for i in range(10)])
 
+        comment = self.comment
+        # Set once the find's first batch is back, so the next iteration sends
+        # this cursor's getMore. Waiting on it keeps a getMore of another test
+        # running in parallel from satisfying the currentOp poll below.
+        first_batch_received = threading.Event()
+
         def run() -> None:
             try:
-                cursor = collection.find({"$where": "sleep(200) || true"}, batch_size=1)
+                kwargs: dict = {}
+                if comment is not None:
+                    kwargs["comment"] = comment
+                cursor = collection.find({"$where": "sleep(200) || true"}, batch_size=1, **kwargs)
                 for _ in cursor:
-                    pass
+                    first_batch_received.set()
             except Exception:
-                pass
+                # A failed find has no getMore to wait for; do not hold the test.
+                first_batch_received.set()
 
         thread = threading.Thread(target=run, daemon=True)
         thread.start()
         try:
+            first_batch_received.wait(timeout=10)
+            # Give the getMore sent right after the first batch time to start;
+            # each getMore then runs about 200 ms in the $where sleep.
+            time.sleep(0.05)
             # Wait until the find has issued its first getMore so $currentOp can
             # observe it, rather than relying on a fixed delay.
             self._wait_for_op(collection, "getmore")
@@ -156,6 +175,7 @@ class CurrentOpLiveCase(StageTestCase):
     """Test case for a $currentOp pipeline observed against live operation state."""
 
     live_state: LiveState = field(default_factory=LiveState)
+    match_collection_ns: bool = False
 
 
 # Property [idleConnections Flag]: idleConnections:true reports inactive
@@ -210,6 +230,20 @@ CURRENTOP_IDLE_CURSORS_TESTS: list[CurrentOpLiveCase] = [
         expected=[],
         msg="$currentOp should emit no idle cursors when idleCursors is false",
         marks=(pytest.mark.no_parallel,),
+    ),
+    CurrentOpLiveCase(
+        "idle_cursors_omitted_all_users_suppresses_cursor",
+        live_state=IdleCursor(),
+        match_collection_ns=True,
+        pipeline=[
+            {"$currentOp": {"allUsers": True, "idleConnections": False}},
+            {"$count": "n"},
+        ],
+        expected=[],
+        msg=(
+            "$currentOp should report nothing for an idle cursor's collection when"
+            " idleCursors is omitted, even with allUsers true"
+        ),
     ),
 ]
 
@@ -481,6 +515,52 @@ CURRENTOP_TRUNCATED_COMMENT_TESTS: list[CurrentOpLiveCase] = [
     ),
 ]
 
+# Property [Running Aggregate Self Report]: $currentOp reports its own running
+# aggregate as an active command operation.
+CURRENTOP_SELF_REPORT_TESTS: list[CurrentOpLiveCase] = [
+    CurrentOpLiveCase(
+        "all_users_reports_running_aggregate",
+        pipeline=[
+            {"$currentOp": {"allUsers": True}},
+            {
+                "$match": {
+                    "command.aggregate": 1,
+                    "command.pipeline.0.$currentOp": {"$exists": True},
+                }
+            },
+            {"$limit": 1},
+        ],
+        expected={
+            "type": Eq("op"),
+            "op": Eq("command"),
+            "active": Eq(True),
+            "ns": Eq("admin.$cmd.aggregate"),
+        },
+        msg="$currentOp should report its own running aggregate as an active command op",
+    ),
+]
+
+# Property [Active getMore Originating Command]: a running getMore is found
+# through the comment of the find command that opened its cursor.
+CURRENTOP_ACTIVE_GETMORE_ORIGIN_TESTS: list[CurrentOpLiveCase] = [
+    CurrentOpLiveCase(
+        "active_getmore_found_by_originating_comment",
+        live_state=ActiveGetMore(comment="currentOp_getmore_marker"),
+        pipeline=[
+            {"$currentOp": {"allUsers": True, "idleConnections": True}},
+            {
+                "$match": {
+                    "op": "getmore",
+                    "cursor.originatingCommand.comment": "currentOp_getmore_marker",
+                }
+            },
+            {"$count": "n"},
+        ],
+        expected={"n": Eq(1)},
+        msg="$currentOp should find the running getMore by the comment of its originating find",
+    ),
+]
+
 CURRENTOP_LIVE_TESTS: list[CurrentOpLiveCase] = (
     CURRENTOP_IDLE_CONNECTIONS_TESTS
     + CURRENTOP_IDLE_CURSORS_TESTS
@@ -495,6 +575,8 @@ CURRENTOP_LIVE_TESTS: list[CurrentOpLiveCase] = (
     + CURRENTOP_FULL_COMMAND_TESTS
     + CURRENTOP_TRUNCATED_COMMAND_TESTS
     + CURRENTOP_TRUNCATED_COMMENT_TESTS
+    + CURRENTOP_SELF_REPORT_TESTS
+    + CURRENTOP_ACTIVE_GETMORE_ORIGIN_TESTS
 )
 
 
@@ -502,9 +584,13 @@ CURRENTOP_LIVE_TESTS: list[CurrentOpLiveCase] = (
 @pytest.mark.parametrize("test_case", pytest_params(CURRENTOP_LIVE_TESTS))
 def test_currentOp_live_state(collection, test_case: CurrentOpLiveCase):
     """Test $currentOp reporting against an in-flight operation or session."""
+    pipeline = list(test_case.pipeline)
+    if test_case.match_collection_ns:
+        namespace = f"{collection.database.name}.{collection.name}"
+        pipeline.insert(1, {"$match": {"ns": namespace}})
     with test_case.live_state.hold(collection):
         result = execute_admin_command(
             collection,
-            {"aggregate": 1, "pipeline": test_case.pipeline, "cursor": {}},
+            {"aggregate": 1, "pipeline": pipeline, "cursor": {}},
         )
     assertResult(result, expected=test_case.expected, msg=test_case.msg)
