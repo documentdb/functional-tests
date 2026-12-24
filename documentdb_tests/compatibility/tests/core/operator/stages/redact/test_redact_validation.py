@@ -12,6 +12,7 @@ from documentdb_tests.compatibility.tests.core.operator.stages.utils.stage_test_
     populate_collection,
 )
 from documentdb_tests.framework.assertions import assertResult
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.error_codes import (
     REDACT_NON_SENTINEL_ERROR,
     SIZE_NOT_ARRAY_ERROR,
@@ -79,6 +80,37 @@ REDACT_NULL_MISSING_ERROR_TESTS: list[StageTestCase] = [
         pipeline=[{"$redact": MISSING}],
         error_code=REDACT_NON_SENTINEL_ERROR,
         msg="$redact should reject a missing-field reference that resolves to missing",
+    ),
+]
+
+# Property [Undefined Argument]: an argument of the BSON undefined type is rejected as a
+# non-sentinel value.
+REDACT_UNDEFINED_ARGUMENT_ERROR_TESTS: list[StageTestCase] = [
+    StageTestCase(
+        "undefined_bare_argument",
+        docs=[{"_id": 1, "a": 1}],
+        pipeline=[build_raw_bson_undefined_doc([("$redact", BSON_UNDEFINED)])],
+        error_code=REDACT_NON_SENTINEL_ERROR,
+        msg="$redact should reject a bare undefined argument as a non-sentinel value",
+    ),
+]
+
+# Property [Bare Date and Timestamp Argument]: a date or timestamp written directly as the
+# argument, not through $literal or a field, is rejected as a non-sentinel value.
+REDACT_BARE_VALUE_ERROR_TESTS: list[StageTestCase] = [
+    StageTestCase(
+        "bare_date_argument",
+        docs=[{"_id": 1, "a": 1}],
+        pipeline=[{"$redact": datetime(2024, 1, 1, tzinfo=timezone.utc)}],
+        error_code=REDACT_NON_SENTINEL_ERROR,
+        msg="$redact should reject a bare date argument as a non-sentinel value",
+    ),
+    StageTestCase(
+        "bare_timestamp_argument",
+        docs=[{"_id": 1, "a": 1}],
+        pipeline=[{"$redact": Timestamp(1, 1)}],
+        error_code=REDACT_NON_SENTINEL_ERROR,
+        msg="$redact should reject a bare timestamp argument as a non-sentinel value",
     ),
 ]
 
@@ -286,6 +318,8 @@ REDACT_DESCEND_REACHES_NON_SENTINEL_ERROR_TESTS: list[StageTestCase] = [
 REDACT_VALIDATION_TESTS = (
     REDACT_LAZY_TESTS
     + REDACT_NULL_MISSING_ERROR_TESTS
+    + REDACT_UNDEFINED_ARGUMENT_ERROR_TESTS
+    + REDACT_BARE_VALUE_ERROR_TESTS
     + REDACT_TYPE_ERROR_TESTS
     + REDACT_SENTINEL_STRING_ERROR_TESTS
     + REDACT_DEFINED_VARIABLE_ERROR_TESTS
