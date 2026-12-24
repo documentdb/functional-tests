@@ -45,6 +45,24 @@ LOOKUP_SPEC_SHAPE_ERROR_TESTS: list[LookupTestCase] = [
         msg="$lookup should reject unknown fields in the spec",
     ),
     LookupTestCase(
+        "unknown_field_string_value",
+        docs=[{"_id": 1}],
+        foreign_docs=None,
+        pipeline=[
+            {
+                "$lookup": {
+                    "from": FOREIGN,
+                    "localField": "a",
+                    "foreignField": "b",
+                    "as": "j",
+                    "extra": "text",
+                }
+            }
+        ],
+        error_code=UNRECOGNIZED_COMMAND_FIELD_ERROR,
+        msg="$lookup should reject an unknown field whose value is a string",
+    ),
+    LookupTestCase(
         "case_sensitive_field_name_produces_error",
         docs=[{"_id": 1}],
         foreign_docs=None,
