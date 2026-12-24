@@ -86,6 +86,18 @@ PARTIAL_INVALID_OPERATORS: list[IndexTestCase] = [
         msg="Should reject $expr in partialFilterExpression",
     ),
     IndexTestCase(
+        id="expr_double_operand",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_expr_double",
+                "partialFilterExpression": {"$expr": {"$gt": ["$a", 1.5]}},
+            },
+        ),
+        error_code=QUERY_FEATURE_NOT_ALLOWED,
+        msg="Should reject $expr with a double operand in partialFilterExpression",
+    ),
+    IndexTestCase(
         id="where",
         indexes=(
             {

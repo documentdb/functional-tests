@@ -1,7 +1,8 @@
 """
 Tests for $elemMatch error cases.
 
-Covers invalid argument types passed to $elemMatch and bare top-level usage.
+Covers invalid argument types passed to $elemMatch, bare top-level usage, and
+an argument that mixes operator keys with field keys.
 """
 
 import pytest
@@ -67,7 +68,29 @@ INVALID_ARGUMENT_TESTS: list[QueryTestCase] = [
 ]
 
 
-@pytest.mark.parametrize("test", pytest_params(INVALID_ARGUMENT_TESTS))
+# Property [Mixed Operator And Field Keys]: an argument whose keys mix
+# operators and field names is rejected, whichever kind comes first.
+MIXED_KEY_TESTS: list[QueryTestCase] = [
+    QueryTestCase(
+        id="mixed_operator_then_field",
+        filter={"a": {"$elemMatch": {"$gt": 1, "x": 2}}},
+        doc=[{"_id": 1, "a": [1]}],
+        error_code=BAD_VALUE_ERROR,
+        msg="An operator key followed by a field key should be rejected with BadValue",
+    ),
+    QueryTestCase(
+        id="mixed_field_then_operator",
+        filter={"a": {"$elemMatch": {"x": 2, "$gt": 1}}},
+        doc=[{"_id": 1, "a": [1]}],
+        error_code=BAD_VALUE_ERROR,
+        msg="A field key followed by an operator key should be rejected with BadValue",
+    ),
+]
+
+ELEMMATCH_ERROR_TESTS = INVALID_ARGUMENT_TESTS + MIXED_KEY_TESTS
+
+
+@pytest.mark.parametrize("test", pytest_params(ELEMMATCH_ERROR_TESTS))
 def test_elemMatch_query_errors(collection, test):
     """Test $elemMatch query error cases."""
     collection.insert_many(test.doc)
