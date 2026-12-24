@@ -213,6 +213,28 @@ ELEMMATCH_RESTRICTED_OPERATOR_ERROR_TESTS: list[ProjectionTestCase] = [
         msg="$elemMatch should reject $nearSphere in the condition",
     ),
     ProjectionTestCase(
+        "restricted_near_geojson_point",
+        doc=[{"_id": 1, "arr": [{"x": 1}, {"x": 5}]}],
+        projection={
+            "arr": {"$elemMatch": {"loc": {"$near": {"type": "Point", "coordinates": [0, 0]}}}}
+        },
+        error_code=NEAR_NOT_ALLOWED_ERROR,
+        msg="$elemMatch should reject $near with a GeoJSON point in the condition",
+    ),
+    ProjectionTestCase(
+        "restricted_nearSphere_geometry",
+        doc=[{"_id": 1, "arr": [{"x": 1}, {"x": 5}]}],
+        projection={
+            "arr": {
+                "$elemMatch": {
+                    "loc": {"$nearSphere": {"$geometry": {"type": "Point", "coordinates": [0, 0]}}}
+                }
+            }
+        },
+        error_code=NEAR_NOT_ALLOWED_ERROR,
+        msg="$elemMatch should reject $nearSphere with $geometry in the condition",
+    ),
+    ProjectionTestCase(
         "restricted_json_schema",
         doc=[{"_id": 1, "arr": [{"x": 1}, {"x": 5}]}],
         projection={"arr": {"$elemMatch": {"$jsonSchema": {"required": ["x"]}}}},
