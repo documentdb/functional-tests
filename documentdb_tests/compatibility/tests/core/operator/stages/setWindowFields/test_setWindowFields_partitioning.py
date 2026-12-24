@@ -138,6 +138,30 @@ def test_no_partition_by(collection):
     assertSuccess(result, expected, msg="no partitionBy — whole collection is one partition")
 
 
+def test_no_partition_by_no_sort_by(collection):
+    """Omitting both partitionBy and sortBy computes over the whole collection."""
+    collection.insert_many([{"_id": 1, "value": 1}, {"_id": 2, "value": 2}, {"_id": 3, "value": 4}])
+    result = execute_command(
+        collection,
+        {
+            "aggregate": collection.name,
+            "pipeline": [{"$setWindowFields": {"output": {"result": {"$sum": "$value"}}}}],
+            "cursor": {},
+        },
+    )
+    expected = [
+        {"_id": 1, "value": 1, "result": 7},
+        {"_id": 2, "value": 2, "result": 7},
+        {"_id": 3, "value": 4, "result": 7},
+    ]
+    assertSuccess(
+        result,
+        expected,
+        ignore_doc_order=True,
+        msg="$setWindowFields without partitionBy and sortBy should use one partition",
+    )
+
+
 # Property [Null Partition Key]: null and missing partition keys group together
 
 

@@ -1,6 +1,7 @@
 """Tests for $pull operator error cases.
 
-Covers: operand-shape validation, invalid field paths, unknown query operators.
+Covers: operand-shape validation, invalid field paths, unknown query operators,
+and distance-sorting operators in the condition.
 """
 
 import pytest
@@ -11,6 +12,7 @@ from documentdb_tests.framework.error_codes import (
     BAD_VALUE_ERROR,
     EMPTY_FIELD_NAME_ERROR,
     FAILED_TO_PARSE_ERROR,
+    NEAR_NOT_ALLOWED_ERROR,
 )
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
@@ -71,6 +73,28 @@ PULL_ERROR_TESTS: list[UpdateTestCase] = [
         update={"$pull": {"arr.": 1}},
         error_code=EMPTY_FIELD_NAME_ERROR,
         msg="Should error when $pull field has trailing dot",
+    ),
+    UpdateTestCase(
+        "near_geojson_point_condition",
+        setup_docs=[{"_id": 1, "pts": [{"loc": {"type": "Point", "coordinates": [0, 0]}}]}],
+        query={"_id": 1},
+        update={"$pull": {"pts": {"loc": {"$near": {"type": "Point", "coordinates": [0, 0]}}}}},
+        error_code=NEAR_NOT_ALLOWED_ERROR,
+        msg="Should error with 5626500 when the $pull condition uses $near",
+    ),
+    UpdateTestCase(
+        "nearSphere_geometry_condition",
+        setup_docs=[{"_id": 1, "pts": [{"loc": {"type": "Point", "coordinates": [0, 0]}}]}],
+        query={"_id": 1},
+        update={
+            "$pull": {
+                "pts": {
+                    "loc": {"$nearSphere": {"$geometry": {"type": "Point", "coordinates": [0, 0]}}}
+                }
+            }
+        },
+        error_code=NEAR_NOT_ALLOWED_ERROR,
+        msg="Should error with 5626500 when the $pull condition uses $nearSphere",
     ),
 ]
 

@@ -161,6 +161,15 @@ BAD_VALUE_TESTS: list[CommandTestCase] = [
         error_code=BAD_VALUE_ERROR,
         msg="negative maxTimeMS should fail with BadValue",
     ),
+    CommandTestCase(
+        "positional_without_query_field_errors",
+        docs=[{"_id": 1, "marks": [4, 5]}],
+        command={
+            "update": {"$set": {"marks.$": 9}},
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="positional $ update with no query field should fail with BadValue",
+    ),
 ]
 
 PARSE_ERROR_TESTS: list[CommandTestCase] = [

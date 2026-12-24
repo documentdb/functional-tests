@@ -18,6 +18,7 @@ from documentdb_tests.framework.error_codes import (
 )
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
+from documentdb_tests.framework.test_constants import DOUBLE_FROM_INT64_MAX, INT32_OVERFLOW
 
 pytestmark = pytest.mark.index
 
@@ -129,6 +130,14 @@ CREATE_INDEX_ERROR_TESTS: list[IndexTestCase] = [
         msg="Should reject value above INT32_MAX",
     ),
     IndexTestCase(
+        id="value_double_above_int32_max",
+        indexes=(
+            {"key": {"d": 1}, "name": "ttl_dbl_over", "expireAfterSeconds": float(INT32_OVERFLOW)},
+        ),
+        error_code=CANNOT_CREATE_INDEX_ERROR,
+        msg="Should reject a double above INT32_MAX with error 67",
+    ),
+    IndexTestCase(
         id="value_int64_above_int32_max",
         indexes=(
             {"key": {"d": 1}, "name": "ttl_i64_over", "expireAfterSeconds": Int64(2147483648)},
@@ -147,6 +156,18 @@ CREATE_INDEX_ERROR_TESTS: list[IndexTestCase] = [
         ),
         error_code=CANNOT_CREATE_INDEX_ERROR,
         msg="Should reject INT64_MAX expireAfterSeconds",
+    ),
+    IndexTestCase(
+        id="value_double_above_int64_max",
+        indexes=(
+            {
+                "key": {"d": 1},
+                "name": "ttl_dbl_i64_over",
+                "expireAfterSeconds": DOUBLE_FROM_INT64_MAX,
+            },
+        ),
+        error_code=CANNOT_CREATE_INDEX_ERROR,
+        msg="Should reject a double above INT64_MAX with error 67",
     ),
     IndexTestCase(
         id="value_very_large_decimal128",

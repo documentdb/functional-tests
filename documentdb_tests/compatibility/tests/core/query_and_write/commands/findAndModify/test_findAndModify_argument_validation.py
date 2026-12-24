@@ -1,4 +1,5 @@
-"""Tests for findAndModify argument handling — success cases for valid parameter variants."""
+"""Tests for findAndModify argument handling: success cases for valid parameter variants,
+and rejection of a top-level jsonSchema field."""
 
 import pytest
 
@@ -8,6 +9,7 @@ from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
     IndexModel,
 )
 from documentdb_tests.framework.assertions import assertResult, assertSuccessPartial
+from documentdb_tests.framework.error_codes import JSON_SCHEMA_FIELD_UNKNOWN_ERROR
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.property_checks import Eq
@@ -151,12 +153,25 @@ ALL_TESTS = [
         },
         msg="findAndModify accepts bypassDocumentValidation as null",
     ),
+    # Property [JSON Schema Field Rejection]: a top-level jsonSchema field is rejected
+    # as an unrecognized field.
+    CommandTestCase(
+        "json_schema_field",
+        docs=[{"_id": 1, "x": 10}],
+        command={
+            "query": {"_id": 1},
+            "update": {"$set": {"x": 20}},
+            "jsonSchema": {"required": ["x"]},
+        },
+        error_code=JSON_SCHEMA_FIELD_UNKNOWN_ERROR,
+        msg="findAndModify should reject a top-level jsonSchema field as unrecognized",
+    ),
 ]
 
 
 @pytest.mark.parametrize("test", pytest_params(ALL_TESTS))
 def test_findAndModify_argument_validation(database_client, collection, test):
-    """Test findAndModify argument handling - success cases for valid parameter variants."""
+    """Test findAndModify argument handling for valid and rejected parameter variants."""
     collection = test.prepare(database_client, collection)
     ctx = CommandContext.from_collection(collection)
     command = {"findAndModify": collection.name, **test.build_command(ctx)}
