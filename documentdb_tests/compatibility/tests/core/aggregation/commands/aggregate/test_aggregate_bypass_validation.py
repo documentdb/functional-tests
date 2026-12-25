@@ -21,7 +21,7 @@ from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
     CommandContext,
     CommandTestCase,
 )
-from documentdb_tests.framework.assertions import assertResult
+from documentdb_tests.framework.assertions import assertResult, assertSuccess
 from documentdb_tests.framework.error_codes import (
     DOCUMENT_VALIDATION_FAILURE_ERROR,
     TYPE_MISMATCH_ERROR,
@@ -451,3 +451,49 @@ def test_aggregate_bypass_validation(database_client, collection, test):
         msg=test.msg,
         raw_res=True,
     )
+
+
+# Property [bypassDocumentValidation With A Missing $merge Target]: with the
+# option true, $merge into a target that does not exist creates it and writes
+# every source document.
+AGGREGATE_BYPASS_VALIDATION_MERGE_MISSING_TARGET_TESTS: list[CommandTestCase] = [
+    CommandTestCase(
+        "bypass_true_merge_missing_target",
+        docs=[{"_id": 1, "n": 10}, {"_id": 2, "n": 20}],
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [{"$merge": {"into": f"{ctx.collection}_new_target"}}],
+            "cursor": {},
+            "bypassDocumentValidation": True,
+        },
+        expected={
+            "reply": {"ok": 1.0, "firstBatch": []},
+            "docs": [{"_id": 1, "n": 10}, {"_id": 2, "n": 20}],
+        },
+        msg="$merge with bypassDocumentValidation=True should succeed with an empty cursor, "
+        "create the missing target and write every source document",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "test", pytest_params(AGGREGATE_BYPASS_VALIDATION_MERGE_MISSING_TARGET_TESTS)
+)
+def test_aggregate_bypass_validation_merge_missing_target(database_client, collection, test):
+    """Test $merge with bypassDocumentValidation into a target that does not exist."""
+    collection = test.prepare(database_client, collection)
+    ctx = CommandContext.from_collection(collection)
+    target = f"{ctx.collection}_new_target"
+    database_client.drop_collection(target)
+    reply = execute_command(collection, test.build_command(ctx))
+    found = execute_command(collection, {"find": target, "filter": {}, "sort": {"_id": 1}})
+    database_client.drop_collection(target)
+    observed = {
+        "reply": (
+            {"ok": reply.get("ok"), "firstBatch": reply.get("cursor", {}).get("firstBatch")}
+            if isinstance(reply, dict)
+            else {"code": getattr(reply, "code", None)}
+        ),
+        "docs": found["cursor"]["firstBatch"] if isinstance(found, dict) else None,
+    }
+    assertSuccess(observed, test.build_expected(ctx), msg=test.msg, raw_res=True)
