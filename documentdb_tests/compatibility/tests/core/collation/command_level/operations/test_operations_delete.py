@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from bson import Decimal128, Int64
 
 from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
     CommandContext,
@@ -11,8 +12,10 @@ from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
 from documentdb_tests.framework.assertions import assertResult
 from documentdb_tests.framework.error_codes import (
     BAD_VALUE_ERROR,
+    INCOMPATIBLE_COLLATION_VERSION_ERROR,
     MISSING_FIELD_ERROR,
     TYPE_MISMATCH_ERROR,
+    UNRECOGNIZED_COMMAND_FIELD_ERROR,
 )
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
@@ -130,7 +133,8 @@ COLLATION_DELETE_FILTER_TESTS: list[CommandTestCase] = [
 ]
 
 # Property [Delete Collation Validation]: the delete command validates the
-# collation document in each delete statement.
+# collation document in each delete statement: its type, its locale, the type
+# and value of each field, and unknown fields.
 COLLATION_DELETE_VALIDATION_TESTS: list[CommandTestCase] = [
     CommandTestCase(
         "validation_non_object_collation",
@@ -163,6 +167,180 @@ COLLATION_DELETE_VALIDATION_TESTS: list[CommandTestCase] = [
         },
         error_code=BAD_VALUE_ERROR,
         msg="delete with invalid locale string should produce an error",
+    ),
+    CommandTestCase(
+        "validation_case_first_unrecognized_value",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "caseFirst": "middle"}}
+            ],
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="delete should reject a caseFirst value that is not upper, lower or off",
+    ),
+    CommandTestCase(
+        "validation_alternate_unrecognized_value",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "alternate": "ignore"}}
+            ],
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="delete should reject an alternate value that is not non-ignorable or shifted",
+    ),
+    CommandTestCase(
+        "validation_max_variable_unrecognized_value",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {
+                    "q": {"x": "a"},
+                    "limit": 0,
+                    "collation": {"locale": "en", "maxVariable": "symbol"},
+                }
+            ],
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="delete should reject a maxVariable value that is not punct or space",
+    ),
+    CommandTestCase(
+        "validation_strength_string",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "strength": "2"}}
+            ],
+        },
+        error_code=TYPE_MISMATCH_ERROR,
+        msg="delete should reject a string strength as the wrong type",
+    ),
+    CommandTestCase(
+        "validation_strength_above_range_int",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "strength": 6}}
+            ],
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="delete should reject an int32 strength above 5",
+    ),
+    CommandTestCase(
+        "validation_strength_above_range_int64",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "strength": Int64(6)}}
+            ],
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="delete should reject an int64 strength above 5",
+    ),
+    CommandTestCase(
+        "validation_strength_above_range_double",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "strength": 6.0}}
+            ],
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="delete should reject a double strength above 5",
+    ),
+    CommandTestCase(
+        "validation_strength_above_range_decimal128",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {
+                    "q": {"x": "a"},
+                    "limit": 0,
+                    "collation": {"locale": "en", "strength": Decimal128("6")},
+                }
+            ],
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="delete should reject a decimal128 strength above 5",
+    ),
+    CommandTestCase(
+        "validation_strength_zero",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "strength": 0}}
+            ],
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="delete should reject a strength of 0, below the lowest level 1",
+    ),
+    CommandTestCase(
+        "validation_backwards_int",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "backwards": 1}}
+            ],
+        },
+        error_code=TYPE_MISMATCH_ERROR,
+        msg="delete should reject an int32 backwards as not a boolean",
+    ),
+    CommandTestCase(
+        "validation_backwards_null",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "backwards": None}}
+            ],
+        },
+        error_code=TYPE_MISMATCH_ERROR,
+        msg="delete should reject a null backwards as not a boolean",
+    ),
+    CommandTestCase(
+        "validation_version_not_server_version",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "version": "1.0"}}
+            ],
+        },
+        error_code=INCOMPATIBLE_COLLATION_VERSION_ERROR,
+        msg="delete should reject a version string other than the server's collator version",
+    ),
+    CommandTestCase(
+        "validation_version_int",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [
+                {"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "version": 57}}
+            ],
+        },
+        error_code=TYPE_MISMATCH_ERROR,
+        msg="delete should reject an int32 version as not a string",
+    ),
+    CommandTestCase(
+        "validation_unknown_field",
+        docs=[{"_id": 1, "x": "a"}],
+        command=lambda ctx: {
+            "delete": ctx.collection,
+            "deletes": [{"q": {"x": "a"}, "limit": 0, "collation": {"locale": "en", "foo": 1}}],
+        },
+        error_code=UNRECOGNIZED_COMMAND_FIELD_ERROR,
+        msg="delete should reject a collation field it does not recognize",
     ),
 ]
 
