@@ -14,6 +14,7 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
     assert_expression_result,
     execute_expression_with_insert,
 )
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import FLOAT_NAN
 
@@ -133,7 +134,25 @@ EQ_SELF_REF_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
-ALL_TESTS = EQ_MISSING_TESTS + EQ_NULL_FIELD_TESTS + EQ_SELF_REF_TESTS
+# Property [Undefined]: a stored undefined value equals a missing field and differs from null.
+EQ_UNDEFINED_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "undefined_vs_missing",
+        expression={"$eq": ["$a", "$missing_field"]},
+        doc=build_raw_bson_undefined_doc([("_id", 1), ("a", BSON_UNDEFINED)]),
+        expected=True,
+        msg="Stored undefined field is equal to a missing field",
+    ),
+    ExpressionTestCase(
+        "undefined_vs_null",
+        expression={"$eq": ["$a", None]},
+        doc=build_raw_bson_undefined_doc([("_id", 1), ("a", BSON_UNDEFINED)]),
+        expected=False,
+        msg="Stored undefined field is not equal to null",
+    ),
+]
+
+ALL_TESTS = EQ_MISSING_TESTS + EQ_NULL_FIELD_TESTS + EQ_SELF_REF_TESTS + EQ_UNDEFINED_TESTS
 
 
 @pytest.mark.parametrize("test", pytest_params(ALL_TESTS))
