@@ -13,7 +13,9 @@ from documentdb_tests.framework.assertions import assertResult
 from documentdb_tests.framework.error_codes import (
     BAD_VALUE_ERROR,
     DUPLICATE_KEY_ERROR,
+    INCOMPATIBLE_COLLATION_VERSION_ERROR,
     MISSING_FIELD_ERROR,
+    UNRECOGNIZED_COMMAND_FIELD_ERROR,
 )
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
@@ -87,6 +89,55 @@ COLLATION_INDEX_CREATION_TESTS: list[CommandTestCase] = [
         },
         error_code=MISSING_FIELD_ERROR,
         msg="creating index with collation missing locale should produce an error",
+    ),
+    CommandTestCase(
+        "create_index_collation_unknown_field",
+        docs=[],
+        command=lambda ctx: {
+            "createIndexes": ctx.collection,
+            "indexes": [
+                {
+                    "key": {"x": 1},
+                    "name": "x_unknown_field",
+                    "collation": {"locale": "en", "foo": 1},
+                }
+            ],
+        },
+        error_code=UNRECOGNIZED_COMMAND_FIELD_ERROR,
+        msg="creating an index should reject a collation field it does not recognize",
+    ),
+    CommandTestCase(
+        "create_index_collation_strength_above_range",
+        docs=[],
+        command=lambda ctx: {
+            "createIndexes": ctx.collection,
+            "indexes": [
+                {
+                    "key": {"x": 1},
+                    "name": "x_strength_6",
+                    "collation": {"locale": "en", "strength": 6},
+                }
+            ],
+        },
+        error_code=BAD_VALUE_ERROR,
+        msg="creating an index should reject a collation strength above 5",
+    ),
+    CommandTestCase(
+        "create_index_collation_version_not_server_version",
+        docs=[],
+        command=lambda ctx: {
+            "createIndexes": ctx.collection,
+            "indexes": [
+                {
+                    "key": {"x": 1},
+                    "name": "x_version",
+                    "collation": {"locale": "en", "version": "1.0"},
+                }
+            ],
+        },
+        error_code=INCOMPATIBLE_COLLATION_VERSION_ERROR,
+        msg="creating an index should reject a collation version other than the"
+        " server's collator version",
     ),
     CommandTestCase(
         "create_two_indexes_same_key_different_collation",
