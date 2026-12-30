@@ -207,6 +207,17 @@ BSONTYPE_MATCH_TESTS: list[QueryTestCase] = [
         expected=[{"_id": 1, "x": MaxKey()}],
         msg="bsonType maxKey should match MaxKey values",
     ),
+    QueryTestCase(
+        id="match_javascriptWithScope",
+        filter={"$jsonSchema": {"properties": {"c": {"bsonType": "javascriptWithScope"}}}},
+        doc=[
+            {"_id": 1, "c": Code("return 1", {"v": 1})},
+            {"_id": 2, "c": Code("return 1")},
+            {"_id": 3, "c": 5},
+        ],
+        expected=[{"_id": 1, "c": Code("return 1", {"v": 1})}],
+        msg="bsonType javascriptWithScope should match code with a scope only",
+    ),
 ]
 
 
@@ -251,6 +262,41 @@ BSONTYPE_SPECIAL_TESTS: list[QueryTestCase] = [
         expected=[],
         msg="bsonType array at top level should not match (document is object)",
     ),
+    QueryTestCase(
+        id="special_array_of_type_no_match",
+        filter={"$jsonSchema": {"properties": {"x": {"bsonType": "double"}}}},
+        doc=[{"_id": 1, "x": 2.5}, {"_id": 2, "x": [2.5]}, {"_id": 3}],
+        expected=[{"_id": 1, "x": 2.5}, {"_id": 3}],
+        msg="bsonType double should not match an array of doubles and should pass a missing field",
+    ),
+    QueryTestCase(
+        id="special_null_required_missing_no_match",
+        filter={"$jsonSchema": {"required": ["n"], "properties": {"n": {"bsonType": "null"}}}},
+        doc=[{"_id": 1, "n": None}, {"_id": 2}, {"_id": 3, "m": None}],
+        expected=[{"_id": 1, "n": None}],
+        msg="bsonType null with required should match only a stored null, not a missing field",
+    ),
+    QueryTestCase(
+        id="two_properties_each_type_checked",
+        filter={
+            "$jsonSchema": {
+                "properties": {"a": {"bsonType": "long"}, "b": {"type": "null"}},
+            }
+        },
+        doc=[
+            {"_id": 1, "a": Int64(7), "b": None},
+            {"_id": 2, "a": 7, "b": None},
+            {"_id": 3, "a": Int64(7), "b": 0},
+            {"_id": 4, "a": Int64(7)},
+            {"_id": 5, "b": None},
+        ],
+        expected=[
+            {"_id": 1, "a": Int64(7), "b": None},
+            {"_id": 4, "a": Int64(7)},
+            {"_id": 5, "b": None},
+        ],
+        msg="Each property should be checked against its own bsonType or type keyword",
+    ),
 ]
 
 
@@ -283,6 +329,21 @@ BSONTYPE_ARRAY_SYNTAX_TESTS: list[QueryTestCase] = [
         doc=[{"_id": 1, "x": 3.14}, {"_id": 2, "x": Decimal128("1.5")}, {"_id": 3, "x": 42}],
         expected=[{"_id": 1, "x": 3.14}, {"_id": 2, "x": Decimal128("1.5")}],
         msg="bsonType array with double or decimal should match both",
+    ),
+    QueryTestCase(
+        id="array_syntax_objectid_or_double",
+        filter={"$jsonSchema": {"properties": {"x": {"bsonType": ["objectId", "double"]}}}},
+        doc=[
+            {"_id": 1, "x": ObjectId("000000000000000000000001")},
+            {"_id": 2, "x": 1.5},
+            {"_id": 3, "x": 1},
+            {"_id": 4, "x": [1.5]},
+        ],
+        expected=[
+            {"_id": 1, "x": ObjectId("000000000000000000000001")},
+            {"_id": 2, "x": 1.5},
+        ],
+        msg="bsonType array with objectId or double should match those types only",
     ),
 ]
 
@@ -344,6 +405,13 @@ BSONTYPE_DISTINCTION_TESTS: list[QueryTestCase] = [
         doc=[{"_id": 1, "x": 1.0}, {"_id": 2, "x": Decimal128("1.0")}],
         expected=[{"_id": 1, "x": 1.0}],
         msg="bsonType double should NOT match Decimal128",
+    ),
+    QueryTestCase(
+        id="distinction_maxkey_not_minkey",
+        filter={"$jsonSchema": {"properties": {"x": {"bsonType": "maxKey"}}}},
+        doc=[{"_id": 1, "x": MaxKey()}, {"_id": 2, "x": MinKey()}],
+        expected=[{"_id": 1, "x": MaxKey()}],
+        msg="bsonType maxKey should NOT match MinKey",
     ),
 ]
 
@@ -423,6 +491,27 @@ TYPE_KEYWORD_TESTS: list[QueryTestCase] = [
         doc=[{"_id": 1, "x": "hello"}, {"_id": 2, "x": None}, {"_id": 3, "x": 42}],
         expected=[{"_id": 1, "x": "hello"}, {"_id": 2, "x": None}],
         msg="type array should match either type",
+    ),
+    QueryTestCase(
+        id="type_null_required_missing_no_match",
+        filter={"$jsonSchema": {"required": ["n"], "properties": {"n": {"type": "null"}}}},
+        doc=[{"_id": 1, "n": None}, {"_id": 2}, {"_id": 3, "m": None}],
+        expected=[{"_id": 1, "n": None}],
+        msg="type null with required should match only a stored null, not a missing field",
+    ),
+    QueryTestCase(
+        id="type_object_top_level_matches_all",
+        filter={"$jsonSchema": {"type": "object"}},
+        doc=[{"_id": 1}, {"_id": 2, "a": 1}],
+        expected=[{"_id": 1}, {"_id": 2, "a": 1}],
+        msg="type object at top level should match every document",
+    ),
+    QueryTestCase(
+        id="type_array_top_level_matches_none",
+        filter={"$jsonSchema": {"type": "array"}},
+        doc=[{"_id": 1}, {"_id": 2, "a": []}],
+        expected=[],
+        msg="type array at top level should match no document",
     ),
 ]
 

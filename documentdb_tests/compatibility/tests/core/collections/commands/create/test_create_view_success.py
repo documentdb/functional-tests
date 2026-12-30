@@ -5,6 +5,10 @@ from typing import Any
 
 import pytest
 
+from documentdb_tests.compatibility.tests.core.collections.commands.create.utils.create_common import (  # noqa: E501
+    create_long_name_view_chain,
+    long_name,
+)
 from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
     CommandContext,
     CommandTestCase,
@@ -12,11 +16,22 @@ from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
 from documentdb_tests.framework.assertions import assertResult
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
+from documentdb_tests.framework.property_checks import Eq
 from documentdb_tests.framework.target_collection import (
     TimeseriesCollection,
     ViewChainCollection,
     ViewCollection,
 )
+
+
+def _create_view_on_long_name_collection(coll) -> None:
+    """Create a collection with a 100-character name holding two documents, and a view on it."""
+    source = long_name(coll.name, "long", 100)
+    coll.database[source].insert_many([{"_id": 1, "x": 1}, {"_id": 2, "x": 2}])
+    coll.database.command(
+        "create", f"{coll.name}_custom", viewOn=source, pipeline=[{"$match": {"x": 2}}]
+    )
+
 
 # Property [View Creation]: viewOn with a pipeline creates a view
 # successfully under valid configurations.
@@ -39,6 +54,18 @@ CREATE_VIEW_BASIC_TESTS: list[CommandTestCase] = [
         },
         expected={"ok": 1.0},
         msg="viewOn + pipeline should create a view",
+    ),
+    CommandTestCase(
+        id="view_on_100_char_collection_name",
+        setup=_create_view_on_long_name_collection,
+        command=lambda ctx: {
+            "aggregate": f"{ctx.collection}_custom",
+            "pipeline": [],
+            "cursor": {},
+        },
+        expected={"ok": Eq(1.0), "cursor.firstBatch": Eq([{"_id": 2, "x": 2}])},
+        msg="A view on a collection with a 100-character name should return that collection's"
+        " documents through the view pipeline",
     ),
     CommandTestCase(
         id="viewon_without_pipeline_key",
@@ -580,6 +607,17 @@ CREATE_VIEW_PIPELINE_TESTS: list[CommandTestCase] = [
         expected={"ok": 1.0},
         msg="View at depth 20 (the limit) should succeed",
     ),
+    CommandTestCase(
+        id="view_depth_at_limit_80_char_names",
+        setup=lambda coll: create_long_name_view_chain(coll, 19),
+        command=lambda ctx: {
+            "create": long_name(ctx.collection, "custom"),
+            "viewOn": long_name(ctx.collection, "chain_19"),
+            "pipeline": [],
+        },
+        expected={"ok": 1.0},
+        msg="View at depth 20 (the limit) should succeed when every view name is 80 characters",
+    ),
 ]
 
 CREATE_VIEW_SUCCESS_TESTS: list[CommandTestCase] = (
@@ -592,6 +630,8 @@ CREATE_VIEW_SUCCESS_TESTS: list[CommandTestCase] = (
 def test_create_view_success(database_client, collection, test):
     """Test create command view success behavior."""
     collection = test.prepare(database_client, collection)
+    if test.setup:
+        test.setup(collection)
     ctx = CommandContext.from_collection(collection)
     result = execute_command(collection, test.build_command(ctx))
     assertResult(
