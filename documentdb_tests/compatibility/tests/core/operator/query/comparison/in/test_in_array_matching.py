@@ -3,11 +3,12 @@ Tests for $in query operator array and document matching behavior.
 
 Covers scalar matching, result set behavior, _id field queries, array element
 matching, nested arrays, exact array match, sub-array match, object equality
-semantics, empty array/object, dotted path traversal, and array order independence.
+semantics, empty array/object, dotted path traversal, array order independence, and array
+elements equal to a value of another numeric type.
 """
 
 import pytest
-from bson import ObjectId
+from bson import Decimal128, Int64, ObjectId
 
 from documentdb_tests.compatibility.tests.core.operator.query.utils.query_test_case import (
     QueryTestCase,
@@ -200,6 +201,17 @@ TESTS: list[QueryTestCase] = [
         doc=[{"_id": 1, "a": [{"b": 1}, {"b": 2}]}, {"_id": 2, "a": [{"b": 3}]}],
         expected=[{"_id": 1, "a": [{"b": 1}, {"b": 2}]}],
         msg="$in on dotted path into array of objects matches",
+    ),
+    QueryTestCase(
+        id="in_mixed_numeric_against_arrays",
+        filter={"a": {"$in": [4, Decimal128("3")]}},
+        doc=[
+            {"_id": 1, "a": [Decimal128("4"), 9]},
+            {"_id": 2, "a": [3.0, 9]},
+            {"_id": 3, "a": [9, Int64(9)]},
+        ],
+        expected=[{"_id": 1, "a": [Decimal128("4"), 9]}, {"_id": 2, "a": [3.0, 9]}],
+        msg="$in should match arrays with an element of another numeric type equal to a value",
     ),
 ]
 
