@@ -1,7 +1,8 @@
 """Tests for find filters that combine indexed predicates.
 
-Covers an AND of predicates on separately indexed fields, and an indexed range ANDed with an
-$or whose arms use no index.
+Covers an AND of predicates on separately indexed fields (equalities, $in, ranges, and ranges
+with $ne or $nin exclusions), an indexed range ANDed with an $or whose arms use no index, and a
+$text filter ANDed with a range that excludes values on another indexed field.
 """
 
 from __future__ import annotations
@@ -148,6 +149,42 @@ FIND_INDEX_INTERSECTION_TESTS_0: list[CommandTestCase] = [
         expected=[{"_id": 1}, {"_id": 2}, {"_id": 4}],
         msg="Should match null and missing values on both indexed fields",
     ),
+    CommandTestCase(
+        "and_range_and_ne",
+        docs=DOCS_1,
+        indexes=INDEXES_1,
+        command={
+            "filter": {"a": {"$lt": 3}, "b": {"$lt": 5, "$ne": 1}},
+            "projection": {"_id": 1},
+            "sort": {"_id": 1},
+        },
+        expected=[{"_id": 0}, {"_id": 2}],
+        msg="Should return the in-range documents whose other field skips the excluded value",
+    ),
+    CommandTestCase(
+        "and_equality_and_nin",
+        docs=DOCS_1,
+        indexes=INDEXES_1,
+        command={
+            "filter": {"a": 5, "b": {"$lt": 30, "$nin": [5, 6]}},
+            "projection": {"_id": 1},
+            "sort": {"_id": 1},
+        },
+        expected=[{"_id": 1002}, {"_id": 1999}, {"_id": 2996}, {"_id": 3993}],
+        msg="Should return the equality matches whose other field is in range and not listed",
+    ),
+    CommandTestCase(
+        "and_in_and_nin",
+        docs=DOCS_1,
+        indexes=INDEXES_1,
+        command={
+            "filter": {"a": {"$in": [1, 2]}, "b": {"$lt": 10, "$nin": [1]}},
+            "projection": {"_id": 1},
+            "sort": {"_id": 1},
+        },
+        expected=[{"_id": 2}, {"_id": 998}, {"_id": 999}],
+        msg="Should return the $in matches whose other field is in range and not listed",
+    ),
 ]
 
 
@@ -185,7 +222,49 @@ FIND_INDEX_INTERSECTION_TESTS_1: list[CommandTestCase] = [
     ),
 ]
 
-FIND_INDEX_INTERSECTION_TESTS = FIND_INDEX_INTERSECTION_TESTS_0 + FIND_INDEX_INTERSECTION_TESTS_1
+DOCS_4: list[dict[str, Any]] = lazy(
+    lambda: [
+        {"_id": i, "body": "lake stone" if i % 10 else "river stone", "b": i % 500}
+        for i in range(20000)
+    ]
+)
+INDEXES_3: list[IndexModel] = [IndexModel([("body", "text")]), IndexModel([("b", ASCENDING)])]
+
+# Property [Text And Indexed Range]: a $text filter ANDed with a range on a separately indexed
+# field that excludes values ($ne, $nin) returns only the documents that match the text and fall in
+# the range outside the excluded values.
+FIND_INDEX_INTERSECTION_TESTS_2: list[CommandTestCase] = [
+    CommandTestCase(
+        "text_and_range_and_ne",
+        docs=DOCS_4,
+        indexes=INDEXES_3,
+        command={
+            "filter": {"$text": {"$search": "lake"}, "b": {"$lt": 3, "$ne": 1}},
+            "projection": {"_id": 1},
+            "sort": {"_id": 1},
+        },
+        expected=[{"_id": i} for i in range(20000) if i % 10 and i % 500 in (0, 2)],
+        msg="Should return the text matches whose indexed field is in range and not excluded",
+    ),
+    CommandTestCase(
+        "text_and_range_and_nin",
+        docs=DOCS_4,
+        indexes=INDEXES_3,
+        command={
+            "filter": {"$text": {"$search": "lake"}, "b": {"$lt": 4, "$nin": [1, 2]}},
+            "projection": {"_id": 1},
+            "sort": {"_id": 1},
+        },
+        expected=[{"_id": i} for i in range(20000) if i % 10 and i % 500 in (0, 3)],
+        msg="Should return the text matches whose indexed field is in range and not listed",
+    ),
+]
+
+FIND_INDEX_INTERSECTION_TESTS = (
+    FIND_INDEX_INTERSECTION_TESTS_0
+    + FIND_INDEX_INTERSECTION_TESTS_1
+    + FIND_INDEX_INTERSECTION_TESTS_2
+)
 
 
 @pytest.mark.find

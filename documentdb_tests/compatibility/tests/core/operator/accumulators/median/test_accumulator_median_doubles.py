@@ -24,6 +24,14 @@ TIES = [
     {"_id": 9, "v": 9.5},
 ]
 
+TIES_ABOVE_MEDIAN = [
+    {"_id": 0, "v": 1.5},
+    {"_id": 1, "v": 2.5},
+    {"_id": 2, "v": 3.5},
+    {"_id": 3, "v": 4.5},
+    {"_id": 4, "v": 4.5},
+]
+
 # Property [Numeric Types]: Double input values.
 NUMERIC_TYPES_TESTS: list[AccumulatorTestCase] = [
     AccumulatorTestCase(
@@ -70,7 +78,44 @@ NUMERIC_TYPES_TESTS: list[AccumulatorTestCase] = [
     ),
 ]
 
-ALL_TESTS = NUMERIC_TYPES_TESTS
+# Property [Repeated Values]: a run of equal values that starts past the middle of the data.
+REPEATED_VALUES_TESTS: list[AccumulatorTestCase] = [
+    AccumulatorTestCase(
+        "double_values_ties_above_median",
+        docs=TIES_ABOVE_MEDIAN,
+        pipeline=[
+            {
+                "$group": {
+                    "_id": None,
+                    "result": {"$median": {"input": "$v", "method": "approximate"}},
+                }
+            }
+        ],
+        expected=[{"_id": None, "result": 3.5}],
+        msg="$median should give the middle value when a tied run starts above it",
+    ),
+]
+
+# Property [Order Independence]: the input order does not change the result.
+ORDER_INDEPENDENCE_TESTS: list[AccumulatorTestCase] = [
+    AccumulatorTestCase(
+        "double_values_ties_above_median_descending_input",
+        docs=TIES_ABOVE_MEDIAN,
+        pipeline=[
+            {"$sort": {"_id": -1}},
+            {
+                "$group": {
+                    "_id": None,
+                    "result": {"$median": {"input": "$v", "method": "approximate"}},
+                }
+            },
+        ],
+        expected=[{"_id": None, "result": 3.5}],
+        msg="$median over the same values in descending order should give the middle value",
+    ),
+]
+
+ALL_TESTS = NUMERIC_TYPES_TESTS + REPEATED_VALUES_TESTS + ORDER_INDEPENDENCE_TESTS
 
 
 @pytest.mark.parametrize("test", pytest_params(ALL_TESTS))
