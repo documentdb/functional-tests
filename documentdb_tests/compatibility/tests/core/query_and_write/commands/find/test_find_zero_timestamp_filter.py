@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 from bson import Timestamp
+from pymongo import IndexModel
 
 from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
     CommandContext,
@@ -43,6 +44,64 @@ FIND_ZERO_TIMESTAMP_TESTS: list[CommandTestCase] = [
         },
         expected=[{"_id": 1}, {"_id": 2}],
         msg="find should match every replaced top-level timestamp with $gt Timestamp(0, 0)",
+    ),
+    CommandTestCase(
+        "top_level_equality_matches_none",
+        docs=[{"_id": 1, "ts": ZERO}, {"_id": 2, "ts": ZERO}],
+        command={"filter": {"ts": {"$eq": ZERO}}, "projection": {"_id": 1}},
+        expected=[],
+        msg="find should match nothing for equality to Timestamp(0, 0) on replaced timestamps",
+    ),
+    CommandTestCase(
+        "top_level_less_than_matches_none",
+        docs=[{"_id": 1, "ts": ZERO}, {"_id": 2, "ts": ZERO}],
+        command={"filter": {"ts": {"$lt": ZERO}}, "projection": {"_id": 1}},
+        expected=[],
+        msg="find should match nothing for $lt Timestamp(0, 0) on replaced timestamps",
+    ),
+    CommandTestCase(
+        "top_level_in_matches_none",
+        docs=[{"_id": 1, "ts": ZERO}, {"_id": 2, "ts": ZERO}],
+        command={"filter": {"ts": {"$in": [ZERO]}}, "projection": {"_id": 1}},
+        expected=[],
+        msg="find should match nothing for $in with Timestamp(0, 0) on replaced timestamps",
+    ),
+    CommandTestCase(
+        "hinted_equality_matches_none",
+        docs=[{"_id": 1, "ts": ZERO}, {"_id": 2, "ts": ZERO}],
+        indexes=[IndexModel([("ts", 1)], name="ts_idx")],
+        command={"filter": {"ts": {"$eq": ZERO}}, "hint": "ts_idx", "projection": {"_id": 1}},
+        expected=[],
+        msg="find through an index should match nothing for equality to Timestamp(0, 0)",
+    ),
+    CommandTestCase(
+        "hinted_greater_than_matches_replaced",
+        docs=[{"_id": 1, "ts": ZERO}, {"_id": 2, "ts": ZERO}],
+        indexes=[IndexModel([("ts", 1)], name="ts_idx")],
+        command={
+            "filter": {"ts": {"$gt": ZERO}},
+            "hint": "ts_idx",
+            "projection": {"_id": 1},
+            "sort": {"_id": 1},
+        },
+        expected=[{"_id": 1}, {"_id": 2}],
+        msg="find through an index should match every replaced timestamp with $gt Timestamp(0, 0)",
+    ),
+    CommandTestCase(
+        "hinted_less_than_matches_none",
+        docs=[{"_id": 1, "ts": ZERO}, {"_id": 2, "ts": ZERO}],
+        indexes=[IndexModel([("ts", 1)], name="ts_idx")],
+        command={"filter": {"ts": {"$lt": ZERO}}, "hint": "ts_idx", "projection": {"_id": 1}},
+        expected=[],
+        msg="find through an index should match nothing for $lt Timestamp(0, 0)",
+    ),
+    CommandTestCase(
+        "hinted_in_matches_none",
+        docs=[{"_id": 1, "ts": ZERO}, {"_id": 2, "ts": ZERO}],
+        indexes=[IndexModel([("ts", 1)], name="ts_idx")],
+        command={"filter": {"ts": {"$in": [ZERO]}}, "hint": "ts_idx", "projection": {"_id": 1}},
+        expected=[],
+        msg="find through an index should match nothing for $in with Timestamp(0, 0)",
     ),
 ]
 
