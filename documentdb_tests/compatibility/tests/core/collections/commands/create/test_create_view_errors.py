@@ -17,6 +17,10 @@ from bson import (
     Timestamp,
 )
 
+from documentdb_tests.compatibility.tests.core.collections.commands.create.utils.create_common import (  # noqa: E501
+    create_long_name_view_chain,
+    long_name,
+)
 from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
     CommandContext,
     CommandTestCase,
@@ -421,6 +425,103 @@ CREATE_VIEW_STRUCTURAL_ERROR_TESTS: list[CommandTestCase] = [
         msg="Self-referencing view should fail",
     ),
     CommandTestCase(
+        id="view_closing_cycle_through_existing_view",
+        setup=lambda coll: coll.database.command(
+            "create", f"{coll.name}_dep", viewOn=f"{coll.name}_custom", pipeline=[]
+        ),
+        command=lambda ctx: {
+            "create": f"{ctx.collection}_custom",
+            "viewOn": f"{ctx.collection}_dep",
+            "pipeline": [],
+        },
+        error_code=GRAPH_CONTAINS_CYCLE_ERROR,
+        msg="A view on an existing view that is defined on the new name should fail as a cycle",
+    ),
+    CommandTestCase(
+        id="view_closing_cycle_through_lookup_dependency",
+        setup=lambda coll: coll.database.command(
+            "create",
+            f"{coll.name}_dep",
+            viewOn=coll.name,
+            pipeline=[
+                {
+                    "$lookup": {
+                        "from": f"{coll.name}_custom",
+                        "localField": "x",
+                        "foreignField": "x",
+                        "as": "j",
+                    }
+                }
+            ],
+        ),
+        command=lambda ctx: {
+            "create": f"{ctx.collection}_custom",
+            "viewOn": f"{ctx.collection}_dep",
+            "pipeline": [],
+        },
+        error_code=GRAPH_CONTAINS_CYCLE_ERROR,
+        msg="A view on an existing view whose $lookup reads the new name should fail as a cycle",
+    ),
+    CommandTestCase(
+        id="view_closing_cycle_through_facet_lookup_dependency",
+        setup=lambda coll: coll.database.command(
+            "create",
+            f"{coll.name}_dep",
+            viewOn=coll.name,
+            pipeline=[
+                {
+                    "$facet": {
+                        "f": [
+                            {
+                                "$lookup": {
+                                    "from": f"{coll.name}_custom",
+                                    "localField": "x",
+                                    "foreignField": "x",
+                                    "as": "j",
+                                }
+                            }
+                        ]
+                    }
+                }
+            ],
+        ),
+        command=lambda ctx: {
+            "create": f"{ctx.collection}_custom",
+            "viewOn": f"{ctx.collection}_dep",
+            "pipeline": [],
+        },
+        error_code=GRAPH_CONTAINS_CYCLE_ERROR,
+        msg="A view on an existing view whose $facet $lookup reads the new name should fail"
+        " as a cycle",
+    ),
+    CommandTestCase(
+        id="view_closing_cycle_through_existing_view_80_char_names",
+        setup=lambda coll: coll.database.command(
+            "create",
+            long_name(coll.name, "dep"),
+            viewOn=long_name(coll.name, "custom"),
+            pipeline=[],
+        ),
+        command=lambda ctx: {
+            "create": long_name(ctx.collection, "custom"),
+            "viewOn": long_name(ctx.collection, "dep"),
+            "pipeline": [],
+        },
+        error_code=GRAPH_CONTAINS_CYCLE_ERROR,
+        msg="A cycle through an existing view should fail when both names are 80 characters",
+    ),
+    CommandTestCase(
+        id="view_depth_exceeds_limit_80_char_names",
+        setup=lambda coll: create_long_name_view_chain(coll, 20),
+        command=lambda ctx: {
+            "create": long_name(ctx.collection, "custom"),
+            "viewOn": long_name(ctx.collection, "chain_20"),
+            "pipeline": [],
+        },
+        error_code=VIEW_DEPTH_LIMIT_ERROR,
+        msg="View at depth 21 should fail when every view name is 80 characters",
+    ),
+    CommandTestCase(
         id="viewon_with_timeseries",
         command=lambda ctx: {
             "create": f"{ctx.collection}_custom",
@@ -491,6 +592,8 @@ CREATE_VIEW_ERROR_TESTS: list[CommandTestCase] = (
 def test_create_view_errors(database_client, collection, test):
     """Test create command view error behavior."""
     collection = test.prepare(database_client, collection)
+    if test.setup:
+        test.setup(collection)
     ctx = CommandContext.from_collection(collection)
     result = execute_command(collection, test.build_command(ctx))
     assertResult(
