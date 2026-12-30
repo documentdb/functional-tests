@@ -16,6 +16,7 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
     assert_expression_result,
     execute_expression_with_insert,
 )
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.parametrize import pytest_params
 
 # Property [Array Field References]: $type returns "array" for any array
@@ -106,7 +107,20 @@ TYPE_STORED_OPERATOR_KEY_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
-TYPE_STORED_TESTS = TYPE_ARRAY_FIELD_REF_TESTS + TYPE_STORED_OPERATOR_KEY_TESTS
+# Property [Undefined Field]: $type returns "undefined" for a stored field of the undefined type.
+TYPE_STORED_UNDEFINED_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "undefined_field",
+        expression={"$type": "$val"},
+        doc=build_raw_bson_undefined_doc([("_id", 1), ("val", BSON_UNDEFINED)]),
+        expected="undefined",
+        msg="$type should return 'undefined' for a stored undefined field",
+    ),
+]
+
+TYPE_STORED_TESTS = (
+    TYPE_ARRAY_FIELD_REF_TESTS + TYPE_STORED_OPERATOR_KEY_TESTS + TYPE_STORED_UNDEFINED_TESTS
+)
 
 
 @pytest.mark.parametrize("test", pytest_params(TYPE_STORED_TESTS))

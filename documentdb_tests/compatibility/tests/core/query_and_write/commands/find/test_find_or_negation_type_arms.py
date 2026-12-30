@@ -346,6 +346,27 @@ FIND_OR_ARM_TESTS_0: list[CommandTestCase] = [
         msg="Should match null, missing and empty-string values",
     ),
     CommandTestCase(
+        "or_null_empty_array_or_empty_regex",
+        docs=[
+            {"_id": 1, "a": None},
+            {"_id": 2},
+            {"_id": 3, "a": ""},
+            {"_id": 4, "a": "z"},
+            {"_id": 5, "a": 0},
+            {"_id": 6, "a": []},
+            {"_id": 7, "a": [4, 8]},
+            {"_id": 8, "a": ["q", ""]},
+        ],
+        indexes=[IndexModel([("a", ASCENDING), ("_id", ASCENDING)])],
+        command={
+            "filter": {"$or": [{"a": None}, {"a": []}, {"a": {"$regex": "^$"}}]},
+            "projection": {"_id": 1},
+            "sort": {"_id": 1},
+        },
+        expected=[{"_id": 1}, {"_id": 2}, {"_id": 3}, {"_id": 6}, {"_id": 8}],
+        msg="Should match null, missing, empty-array and empty-string values and elements",
+    ),
+    CommandTestCase(
         "or_of_regex_arms",
         docs=DOCS_3,
         indexes=INDEXES_3,

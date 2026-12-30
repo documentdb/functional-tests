@@ -147,6 +147,32 @@ def test_listLocalSessions_transaction_session_listed_from_other_session(collect
     )
 
 
+# Property [users Filter Acceptance]: a users filter naming the caller's own principal
+# still lists the session that holds an open cursor.
+@pytest.mark.aggregate
+def test_listLocalSessions_open_cursor_session_listed_for_own_principal(collection):
+    """Test a users filter naming the connection's principal lists an open cursor's session."""
+    status = execute_command(collection, {"connectionStatus": 1})
+    if isinstance(status, Exception):
+        raise status
+    users = status["authInfo"]["authenticatedUsers"]
+    principal = (
+        {"user": users[0]["user"], "db": users[0]["db"]} if users else {"user": "", "db": ""}
+    )
+    result, owner_id = _with_open_cursor(
+        collection,
+        lambda owner, lister, _: _listing(collection, lister, {"users": [principal]})(
+            owner.session_id["id"]
+        ),
+    )
+    assertResult(
+        result,
+        expected=[{"_id": owner_id}],
+        msg="$listLocalSessions with users naming the caller's principal should list the "
+        "session of an open cursor",
+    )
+
+
 # Property [lastUse Tracks Session Use]: using a session's cursor again moves the
 # session's lastUse later.
 @pytest.mark.aggregate

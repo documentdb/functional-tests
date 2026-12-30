@@ -13,7 +13,7 @@ from documentdb_tests.compatibility.tests.core.operator.query.utils.query_test_c
 from documentdb_tests.framework.assertions import assertSuccess
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
-from documentdb_tests.framework.test_constants import INT64_MAX
+from documentdb_tests.framework.test_constants import INT32_MAX, INT64_MAX
 
 VALID_NUMERIC_BITMASK_TESTS: list[QueryTestCase] = [
     QueryTestCase(
@@ -123,6 +123,27 @@ VALID_POSITION_LIST_TESTS: list[QueryTestCase] = [
         doc=[{"_id": 1, "a": -1}, {"_id": 2, "a": 0}],
         expected=[{"_id": 1, "a": -1}],
         msg="All 64 positions [0..63] requires all bits set",
+    ),
+    QueryTestCase(
+        id="position_list_whole_double_values",
+        filter={"a": {"$bitsAllSet": [1.0, 3.0]}},
+        doc=[{"_id": 1, "a": 10}, {"_id": 2, "a": 5}],
+        expected=[{"_id": 1, "a": 10}],
+        msg="Should read whole-number doubles as bit positions 1 and 3; 10 has bits 1 and 3 set",
+    ),
+    QueryTestCase(
+        id="position_list_int32_max_as_double",
+        filter={"a": {"$bitsAllSet": [float(INT32_MAX)]}},
+        doc=[{"_id": 1, "a": -1}, {"_id": 2, "a": 1}, {"_id": 3, "a": 0.0}],
+        expected=[{"_id": 1, "a": -1}],
+        msg="Should accept INT32_MAX as a double position; only -1 has it set by sign extension",
+    ),
+    QueryTestCase(
+        id="position_list_int32_max_as_decimal128",
+        filter={"a": {"$bitsAllSet": [Decimal128(str(INT32_MAX))]}},
+        doc=[{"_id": 1, "a": -1}, {"_id": 2, "a": 1}],
+        expected=[{"_id": 1, "a": -1}],
+        msg="Should accept INT32_MAX as a Decimal128 position; -1 has it set by sign extension",
     ),
 ]
 
