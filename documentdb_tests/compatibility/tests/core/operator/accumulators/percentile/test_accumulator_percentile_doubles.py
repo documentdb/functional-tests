@@ -30,6 +30,14 @@ TIES = [
     {"_id": 9, "v": 9.5},
 ]
 
+TIES_ABOVE_MEDIAN = [
+    {"_id": 0, "v": 1.5},
+    {"_id": 1, "v": 2.5},
+    {"_id": 2, "v": 3.5},
+    {"_id": 3, "v": 4.5},
+    {"_id": 4, "v": 4.5},
+]
+
 # Property [Numeric Types]: Double input values.
 NUMERIC_TYPES_TESTS: list[AccumulatorTestCase] = [
     AccumulatorTestCase(
@@ -144,7 +152,61 @@ ARGUMENT_VALIDATION_TESTS: list[AccumulatorTestCase] = [
     ),
 ]
 
-ALL_TESTS = NUMERIC_TYPES_TESTS + ARGUMENT_VALIDATION_TESTS
+# Property [Repeated Values]: a run of equal values that starts past the middle of the data.
+REPEATED_VALUES_TESTS: list[AccumulatorTestCase] = [
+    AccumulatorTestCase(
+        "double_values_ties_above_median",
+        docs=TIES_ABOVE_MEDIAN,
+        pipeline=[
+            {
+                "$group": {
+                    "_id": None,
+                    "result": {
+                        "$percentile": {
+                            "input": "$v",
+                            "method": "approximate",
+                            "p": [0.5, 0.9, 1.0],
+                        }
+                    },
+                }
+            }
+        ],
+        expected=[{"_id": None, "result": [3.5, 4.5, 4.5]}],
+        msg="$percentile should give each order statistic when a tied run starts above the middle",
+    ),
+]
+
+# Property [Order Independence]: the input order does not change the result.
+ORDER_INDEPENDENCE_TESTS: list[AccumulatorTestCase] = [
+    AccumulatorTestCase(
+        "double_values_ties_above_median_descending_input",
+        docs=TIES_ABOVE_MEDIAN,
+        pipeline=[
+            {"$sort": {"_id": -1}},
+            {
+                "$group": {
+                    "_id": None,
+                    "result": {
+                        "$percentile": {
+                            "input": "$v",
+                            "method": "approximate",
+                            "p": [0.5, 0.9, 1.0],
+                        }
+                    },
+                }
+            },
+        ],
+        expected=[{"_id": None, "result": [3.5, 4.5, 4.5]}],
+        msg="$percentile over the same values in descending order should give the same results",
+    ),
+]
+
+ALL_TESTS = (
+    NUMERIC_TYPES_TESTS
+    + REPEATED_VALUES_TESTS
+    + ORDER_INDEPENDENCE_TESTS
+    + ARGUMENT_VALIDATION_TESTS
+)
 
 
 @pytest.mark.parametrize("test", pytest_params(ALL_TESTS))
