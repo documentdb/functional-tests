@@ -2,7 +2,8 @@
 Tests for $type query operator with fields and arrays.
 
 Verifies $type behavior with array fields (element-level matching, empty
-arrays, nested arrays, minKey and maxKey elements), array-of-types arguments, nested field paths
+arrays, nested arrays, minKey, maxKey and Decimal128 elements, a Decimal128 type code),
+array-of-types arguments, nested field paths
 via dot notation, and _id field type matching.
 """
 
@@ -33,6 +34,14 @@ MIN_MAX_KEY_ARRAY_DOCS: list[dict] = [
     {"_id": 3, "x": ["a", "b"]},
     {"_id": 4, "x": ["a", MaxKey()]},
     {"_id": 5, "x": MaxKey()},
+]
+
+DECIMAL_ELEMENT_ARRAY_DOCS: list[dict] = [
+    {"_id": 1, "x": [Decimal128("4"), 1]},
+    {"_id": 2, "x": [2.5, 1]},
+    {"_id": 3, "x": [3, Decimal128("0.5")]},
+    {"_id": 4, "x": 3},
+    {"_id": 5, "x": [MinKey(), 1]},
 ]
 
 ARRAY_BEHAVIOR_TESTS: list[QueryTestCase] = [
@@ -134,6 +143,23 @@ ARRAY_BEHAVIOR_TESTS: list[QueryTestCase] = [
         doc=MIN_MAX_KEY_ARRAY_DOCS,
         expected=[{"_id": 4, "x": ["a", MaxKey()]}, {"_id": 5, "x": MaxKey()}],
         msg="$type: 'maxKey' should match an array holding a maxKey element and a bare maxKey",
+    ),
+    QueryTestCase(
+        id="array_element_decimal_match",
+        filter={"x": {"$type": "decimal"}},
+        doc=DECIMAL_ELEMENT_ARRAY_DOCS,
+        expected=[
+            {"_id": 1, "x": [Decimal128("4"), 1]},
+            {"_id": 3, "x": [3, Decimal128("0.5")]},
+        ],
+        msg="$type: 'decimal' should match the arrays holding a Decimal128 element",
+    ),
+    QueryTestCase(
+        id="array_decimal_minkey_code_matches_minkey_element",
+        filter={"x": {"$type": Decimal128("-1")}},
+        doc=DECIMAL_ELEMENT_ARRAY_DOCS,
+        expected=[{"_id": 5, "x": [MinKey(), 1]}],
+        msg="$type with Decimal128 code -1 should match only the array holding a minKey element",
     ),
 ]
 

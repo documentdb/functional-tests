@@ -13,6 +13,7 @@ from documentdb_tests.compatibility.tests.core.operator.query.utils.query_test_c
     QueryTestCase,
 )
 from documentdb_tests.framework.assertions import assertSuccess
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
@@ -178,6 +179,15 @@ ALL_TESTS: list[QueryTestCase] = [
         doc=DOCS,
         expected=EXISTS_FALSE,
         msg="$exists: None behaves as false",
+    ),
+    QueryTestCase(
+        id="undefined_as_false",
+        filter=build_raw_bson_undefined_doc(
+            [("a", build_raw_bson_undefined_doc([("$exists", BSON_UNDEFINED)]))]
+        ),
+        doc=DOCS,
+        expected=EXISTS_FALSE,
+        msg="$exists: undefined behaves as false",
     ),
 ]
 

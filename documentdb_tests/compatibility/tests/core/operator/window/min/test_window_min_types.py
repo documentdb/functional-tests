@@ -47,6 +47,14 @@ NUMERIC_DOCS = [
     {"_id": 5, "partition": "A", "value": 6},
 ]
 
+MIXED_CASE_STRING_DOCS = [
+    {"_id": 1, "partition": "A", "value": "Pear"},
+    {"_id": 2, "partition": "A", "value": "apple"},
+    {"_id": 3, "partition": "A", "value": "Fig"},
+    {"_id": 4, "partition": "A", "value": "banana"},
+    {"_id": 5, "partition": "A", "value": "Date"},
+]
+
 # Property [Value Types]: values of each BSON type pass through a sliding frame.
 VALUE_TYPES_TESTS: list[WindowTestCase] = [
     WindowTestCase(
@@ -131,6 +139,19 @@ VALUE_TYPES_TESTS: list[WindowTestCase] = [
             {"_id": 16, "partition": "A", "value": DOUBLE_NEGATIVE_ZERO, "result": FLOAT_NAN},
         ],
         msg="$min over all BSON types should give the recorded result",
+    ),
+    WindowTestCase(
+        "strings_sliding",
+        docs=MIXED_CASE_STRING_DOCS,
+        window={"documents": [-1, 0]},
+        expected=[
+            {"_id": 1, "partition": "A", "value": "Pear", "result": "Pear"},
+            {"_id": 2, "partition": "A", "value": "apple", "result": "Pear"},
+            {"_id": 3, "partition": "A", "value": "Fig", "result": "Fig"},
+            {"_id": 4, "partition": "A", "value": "banana", "result": "Fig"},
+            {"_id": 5, "partition": "A", "value": "Date", "result": "Date"},
+        ],
+        msg="$min over mixed-case strings in a [-1, 0] frame should compare by binary order",
     ),
 ]
 
