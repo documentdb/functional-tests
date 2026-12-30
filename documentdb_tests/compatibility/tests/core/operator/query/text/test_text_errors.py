@@ -2,8 +2,11 @@
 Tests for $text query operator error cases.
 
 Validates invalid arguments, query restrictions, aggregation restrictions,
-and missing index errors.
+missing index errors, and hints rejected together with $text.
 """
+
+from dataclasses import dataclass
+from typing import Any
 
 import pytest
 
@@ -21,6 +24,7 @@ from documentdb_tests.framework.error_codes import (
 )
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
+from documentdb_tests.framework.test_case import BaseTestCase
 
 TEXT_FILTER_ERROR_TESTS: list[QueryTestCase] = [
     QueryTestCase(
@@ -66,6 +70,24 @@ TEXT_FILTER_ERROR_TESTS: list[QueryTestCase] = [
         msg="Should reject $text inside $elemMatch",
     ),
     QueryTestCase(
+        id="invalid_text_in_and_inside_elemMatch",
+        filter={"arr": {"$elemMatch": {"$and": [{"$text": {"$search": "hello"}}]}}},
+        error_code=BAD_VALUE_ERROR,
+        msg="Should reject $text inside an $and clause of $elemMatch",
+    ),
+    QueryTestCase(
+        id="invalid_text_in_or_inside_elemMatch",
+        filter={"arr": {"$elemMatch": {"$or": [{"$text": {"$search": "hello"}}, {"k": 1}]}}},
+        error_code=BAD_VALUE_ERROR,
+        msg="Should reject $text inside an $or clause of $elemMatch",
+    ),
+    QueryTestCase(
+        id="invalid_text_in_nor_inside_elemMatch",
+        filter={"arr": {"$elemMatch": {"$nor": [{"$text": {"$search": "hello"}}]}}},
+        error_code=BAD_VALUE_ERROR,
+        msg="Should reject $text inside a $nor clause of $elemMatch",
+    ),
+    QueryTestCase(
         id="invalid_text_as_field_operator",
         filter={"content": {"$text": {"$search": "hello"}}},
         error_code=BAD_VALUE_ERROR,
@@ -105,6 +127,80 @@ def test_text_with_hint_object(collection):
         },
     )
     assertFailureCode(result, BAD_VALUE_ERROR, msg="Should reject hint with text query")
+
+
+@dataclass(frozen=True)
+class TextHintTestCase(BaseTestCase):
+    """A $text query sent with a hint, as a find or as an aggregate $match."""
+
+    hint: Any = None
+    aggregate: bool = False
+
+
+TEXT_HINT_ERROR_TESTS: list[TextHintTestCase] = [
+    TextHintTestCase(
+        id="hint_id_object_rejected_with_text",
+        hint={"_id": 1},
+        error_code=BAD_VALUE_ERROR,
+        msg="Should reject a $text find hinted with the _id index key pattern",
+    ),
+    TextHintTestCase(
+        id="hint_id_name_rejected_with_text",
+        hint="_id_",
+        error_code=BAD_VALUE_ERROR,
+        msg="Should reject a $text find hinted with the _id index name",
+    ),
+    TextHintTestCase(
+        id="hint_text_index_name_rejected_with_text",
+        hint="content_text",
+        error_code=BAD_VALUE_ERROR,
+        msg="Should reject a $text find hinted with the text index name",
+    ),
+    TextHintTestCase(
+        id="hint_secondary_index_rejected_with_text",
+        hint={"status": 1},
+        error_code=BAD_VALUE_ERROR,
+        msg="Should reject a $text find hinted with an ascending secondary index",
+    ),
+    TextHintTestCase(
+        id="hint_natural_rejected_with_text",
+        hint={"$natural": 1},
+        error_code=BAD_VALUE_ERROR,
+        msg="Should reject a $text find hinted with a $natural scan",
+    ),
+    TextHintTestCase(
+        id="hint_id_rejected_with_text_in_aggregate",
+        hint={"_id": 1},
+        aggregate=True,
+        error_code=BAD_VALUE_ERROR,
+        msg="Should reject a $text $match aggregate hinted with the _id index",
+    ),
+]
+
+
+@pytest.mark.parametrize("test", pytest_params(TEXT_HINT_ERROR_TESTS))
+def test_text_with_hint_error(collection, test):
+    """Test $text rejects every hint, over documents stored before the indexes exist."""
+    collection.insert_many(
+        [
+            {"_id": 1, "content": "hello", "status": "a"},
+            {"_id": 2, "content": "other", "status": "b"},
+        ]
+    )
+    collection.create_index([("content", "text")])
+    collection.create_index([("status", 1)])
+    text_filter = {"$text": {"$search": "hello"}}
+    if test.aggregate:
+        command = {
+            "aggregate": collection.name,
+            "pipeline": [{"$match": text_filter}],
+            "cursor": {},
+            "hint": test.hint,
+        }
+    else:
+        command = {"find": collection.name, "filter": text_filter, "hint": test.hint}
+    result = execute_command(collection, command)
+    assertFailureCode(result, test.error_code, msg=test.msg)
 
 
 def test_text_with_natural_sort(collection):
