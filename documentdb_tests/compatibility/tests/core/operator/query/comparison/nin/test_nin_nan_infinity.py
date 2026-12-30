@@ -2,7 +2,8 @@
 Tests for $nin query operator NaN and Infinity matching.
 
 Covers NaN self-matching, cross-type NaN, Infinity matching,
-negative zero vs positive zero, and NaN non-matching with regular numbers.
+negative zero vs positive zero, NaN non-matching with regular numbers, and arrays
+holding Decimal128 NaN or Infinity elements.
 """
 
 import pytest
@@ -59,6 +60,13 @@ NAN_TESTS: list[QueryTestCase] = [
         expected=[{"_id": 1, "a": 0}, {"_id": 2, "a": 1}, {"_id": 3, "a": -1}],
         msg="$nin with NaN does NOT exclude regular numbers",
     ),
+    QueryTestCase(
+        id="nin_nan_array_with_decimal_nan",
+        filter={"a": {"$nin": [FLOAT_NAN]}},
+        doc=[{"_id": 1, "a": [1, DECIMAL128_NAN]}, {"_id": 2, "a": [1, DECIMAL128_INFINITY]}],
+        expected=[{"_id": 2, "a": [1, DECIMAL128_INFINITY]}],
+        msg="$nin with double NaN should exclude an array holding a Decimal128 NaN element",
+    ),
 ]
 
 
@@ -108,6 +116,13 @@ INFINITY_TESTS: list[QueryTestCase] = [
         doc=[{"_id": 1, "a": FLOAT_NEGATIVE_INFINITY}],
         expected=[{"_id": 1, "a": FLOAT_NEGATIVE_INFINITY}],
         msg="$nin with Infinity does NOT exclude -Infinity",
+    ),
+    QueryTestCase(
+        id="nin_infinity_array_with_decimal_infinity",
+        filter={"a": {"$nin": [FLOAT_INFINITY]}},
+        doc=[{"_id": 1, "a": [1, DECIMAL128_NAN]}, {"_id": 2, "a": [1, DECIMAL128_INFINITY]}],
+        expected=[{"_id": 1, "a": [1, DECIMAL128_NAN]}],
+        msg="$nin with double Infinity should exclude an array holding Decimal128 Infinity",
     ),
 ]
 
