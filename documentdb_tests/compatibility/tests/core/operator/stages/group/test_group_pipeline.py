@@ -193,6 +193,13 @@ GROUP_COMPOUND_ID_FIELD_NAME_TESTS: list[StageTestCase] = [
         msg="Tab should be accepted as a compound _id field name",
     ),
     StageTestCase(
+        id="compound_id_backspace_field_name",
+        docs=[{"_id": 1, "v": 10}],
+        pipeline=[{"$group": {"_id": {"a\bb": "$v"}, "count": {"$sum": 1}}}],
+        expected=[{"_id": {"a\bb": 10}, "count": 1}],
+        msg="Backspace should be accepted in a compound _id field name",
+    ),
+    StageTestCase(
         id="compound_id_long_field_name",
         docs=[{"_id": 1, "v": 10}],
         pipeline=[{"$group": {"_id": {"a" * 200: "$v"}, "count": {"$sum": 1}}}],
