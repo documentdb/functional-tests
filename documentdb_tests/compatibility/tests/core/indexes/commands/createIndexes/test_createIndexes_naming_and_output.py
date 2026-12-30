@@ -46,6 +46,26 @@ NAMING_AND_OUTPUT_TESTS: list[IndexTestCase] = [
         indexes=({"key": {"a": 1}, "name": "a" * 128},),
         msg="Long name should succeed",
     ),
+    IndexTestCase(
+        id="name_with_single_quote",
+        indexes=({"key": {"a": 1}, "name": "it's_idx"},),
+        msg="Name with a single quote should succeed",
+    ),
+    IndexTestCase(
+        id="name_with_quotation_mark",
+        indexes=({"key": {"a": 1}, "name": 'b"idx'},),
+        msg="Name with a double quote should succeed",
+    ),
+    IndexTestCase(
+        id="name_with_backslash",
+        indexes=({"key": {"a": 1}, "name": "c\\idx"},),
+        msg="Name with a backslash should succeed",
+    ),
+    IndexTestCase(
+        id="key_path_with_single_quote",
+        indexes=({"key": {"it's": 1}, "name": "quoted_path"},),
+        msg="Key path with a single quote should succeed",
+    ),
 ]
 
 
@@ -467,3 +487,30 @@ def test_createIndexes_ns_field_in_listIndexes(database_client):
         ),
     )
     coll.drop()
+
+
+def test_createIndexes_partial_filter_string_with_single_quote(collection):
+    """Test a partial filter whose string holds a single quote selects through the index."""
+    collection.insert_many([{"_id": 1, "a": "it's"}, {"_id": 2, "a": "plain"}])
+    execute_command(
+        collection,
+        {
+            "createIndexes": collection.name,
+            "indexes": [
+                {
+                    "key": {"a": 1},
+                    "name": "a_quoted_partial",
+                    "partialFilterExpression": {"a": "it's"},
+                }
+            ],
+        },
+    )
+    result = execute_command(
+        collection,
+        {"find": collection.name, "filter": {"a": "it's"}, "hint": "a_quoted_partial"},
+    )
+    assertSuccess(
+        result,
+        [{"_id": 1, "a": "it's"}],
+        msg="A partial index filtered on a string with a single quote should serve the query",
+    )

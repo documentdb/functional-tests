@@ -1,4 +1,5 @@
-"""Tests for $dateFromString timezone argument handling, offsets, DST, and Z-suffix conflicts."""
+"""Tests for $dateFromString timezone argument handling, offsets, DST, and dateString zone
+conflicts with a timezone argument."""
 
 from datetime import datetime, timezone
 
@@ -415,6 +416,51 @@ DATEFROMSTRING_DS_OFFSET_TESTS: list[ExpressionTestCase] = [
     ),
 ]
 
+# Property [dateString Zone With Timezone Conflict]: a dateString that carries an offset or a
+# UTC zone name cannot be combined with a timezone argument, with the default format or with
+# a format that parses the offset.
+DATEFROMSTRING_ZONE_CONFLICT_TESTS: list[ExpressionTestCase] = [
+    ExpressionTestCase(
+        "offset_in_dateString_with_named_tz",
+        doc={"dateString": "2017-02-08T12:10:40.787+05:00"},
+        expression={
+            "$dateFromString": {
+                "dateString": "$dateString",
+                "timezone": "America/New_York",
+            }
+        },
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="$dateFromString should reject a dateString offset with a named timezone argument",
+    ),
+    ExpressionTestCase(
+        "offset_in_dateString_with_offset_tz",
+        doc={"dateString": "2017-02-08T12:10:40.787+05:00"},
+        expression={"$dateFromString": {"dateString": "$dateString", "timezone": "+0500"}},
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="$dateFromString should reject a dateString offset with an offset timezone argument",
+    ),
+    ExpressionTestCase(
+        "utc_name_in_dateString_with_offset_tz",
+        doc={"dateString": "2017-02-08T12:10:40.787 UTC"},
+        expression={"$dateFromString": {"dateString": "$dateString", "timezone": "+0500"}},
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="$dateFromString should reject a UTC zone name in the dateString with a timezone",
+    ),
+    ExpressionTestCase(
+        "offset_parsed_by_format_with_offset_tz",
+        doc={"dateString": "2017-02-08 +0300"},
+        expression={
+            "$dateFromString": {
+                "dateString": "$dateString",
+                "format": "%Y-%m-%d %z",
+                "timezone": "+0100",
+            }
+        },
+        error_code=CONVERSION_FAILURE_ERROR,
+        msg="$dateFromString should reject an offset parsed by %z with a timezone argument",
+    ),
+]
+
 DATEFROMSTRING_TIMEZONE_TESTS: list[ExpressionTestCase] = (
     DATEFROMSTRING_NAMED_TZ_TESTS
     + DATEFROMSTRING_DST_TESTS
@@ -424,6 +470,7 @@ DATEFROMSTRING_TIMEZONE_TESTS: list[ExpressionTestCase] = (
     + DATEFROMSTRING_NULL_TZ_TESTS
     + DATEFROMSTRING_Z_CONFLICT_TESTS
     + DATEFROMSTRING_DS_OFFSET_TESTS
+    + DATEFROMSTRING_ZONE_CONFLICT_TESTS
 )
 
 
