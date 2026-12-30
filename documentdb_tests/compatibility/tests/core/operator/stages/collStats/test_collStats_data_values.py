@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 import pytest
 
 from documentdb_tests.compatibility.tests.core.operator.stages.collStats.utils.collStats_helpers import (  # noqa: E501
@@ -10,7 +12,7 @@ from documentdb_tests.compatibility.tests.core.operator.stages.collStats.utils.c
 from documentdb_tests.framework.assertions import assertProperties
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
-from documentdb_tests.framework.property_checks import Eq, Exists
+from documentdb_tests.framework.property_checks import Eq, Exists, Gte
 from documentdb_tests.framework.target_collection import CappedCollection
 
 # Property [storageStats Behavior]: storageStats returns expected values for
@@ -83,7 +85,29 @@ COUNT_TESTS: list[CollStatsTestCase] = [
     ),
 ]
 
-COLLSTATS_DATA_VALUES_TESTS: list[CollStatsTestCase] = STORAGE_STATS_BEHAVIOR_TESTS + COUNT_TESTS
+# A 65,536-character string built from hex SHA-256 digests, so it does not compress to a small
+# record.
+_LARGE_STRING = "".join(hashlib.sha256(str(i).encode()).hexdigest() for i in range(1024))
+
+# Property [storageStats Size Of A Large Document]: the size fields count the whole document when
+# it is far larger than a storage page.
+LARGE_DOCUMENT_TESTS: list[CollStatsTestCase] = [
+    CollStatsTestCase(
+        "storage_stats_large_document",
+        docs=[{"_id": 1, "s": _LARGE_STRING}],
+        pipeline=[{"$collStats": {"storageStats": {}}}],
+        checks={
+            "storageStats.count": Eq(1),
+            "storageStats.size": Gte(65_536),
+            "storageStats.avgObjSize": Gte(65_536),
+        },
+        msg="size and avgObjSize should be at least the 65,536-char length of the stored string",
+    ),
+]
+
+COLLSTATS_DATA_VALUES_TESTS: list[CollStatsTestCase] = (
+    STORAGE_STATS_BEHAVIOR_TESTS + COUNT_TESTS + LARGE_DOCUMENT_TESTS
+)
 
 
 @pytest.mark.aggregate
