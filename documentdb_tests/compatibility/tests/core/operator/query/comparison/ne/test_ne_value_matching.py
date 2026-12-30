@@ -8,7 +8,7 @@ NaN/Infinity handling, and collation behavior.
 """
 
 import pytest
-from bson import SON, Decimal128
+from bson import SON, Decimal128, Int64
 
 from documentdb_tests.compatibility.tests.core.operator.query.utils.query_test_case import (
     QueryTestCase,
@@ -16,6 +16,12 @@ from documentdb_tests.compatibility.tests.core.operator.query.utils.query_test_c
 from documentdb_tests.framework.assertions import assertSuccess
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
+from documentdb_tests.framework.test_constants import (
+    DECIMAL128_INFINITY,
+    DECIMAL128_NAN,
+    FLOAT_INFINITY,
+    FLOAT_NAN,
+)
 
 ARRAY_MATCHING_TESTS: list[QueryTestCase] = [
     QueryTestCase(
@@ -123,6 +129,16 @@ ARRAY_MATCHING_TESTS: list[QueryTestCase] = [
         expected=[{"_id": 2, "a": [{"x": 3}]}],
         msg="$ne with array of subdocuments excludes exact array match",
     ),
+    QueryTestCase(
+        id="ne_decimal_against_mixed_numeric_arrays",
+        filter={"a": {"$ne": Decimal128("7")}},
+        doc=[
+            {"_id": 1, "a": [Decimal128("7"), 7, Int64(7), 7.0]},
+            {"_id": 2, "a": [3, Decimal128("3")]},
+        ],
+        expected=[{"_id": 2, "a": [3, Decimal128("3")]}],
+        msg="$ne Decimal128 should exclude an array whose elements of every numeric type equal it",
+    ),
 ]
 
 OBJECT_MATCHING_TESTS: list[QueryTestCase] = [
@@ -185,6 +201,20 @@ NAN_INFINITY_TESTS: list[QueryTestCase] = [
         doc=[{"_id": 1, "a": float("inf")}, {"_id": 2, "a": float("-inf")}],
         expected=[{"_id": 1, "a": float("inf")}],
         msg="$ne -Infinity returns document with Infinity",
+    ),
+    QueryTestCase(
+        id="ne_nan_against_array_with_decimal_nan",
+        filter={"a": {"$ne": FLOAT_NAN}},
+        doc=[{"_id": 1, "a": [1, DECIMAL128_NAN]}, {"_id": 2, "a": [1, DECIMAL128_INFINITY]}],
+        expected=[{"_id": 2, "a": [1, DECIMAL128_INFINITY]}],
+        msg="$ne double NaN should exclude an array holding a Decimal128 NaN element",
+    ),
+    QueryTestCase(
+        id="ne_infinity_against_array_with_decimal_infinity",
+        filter={"a": {"$ne": FLOAT_INFINITY}},
+        doc=[{"_id": 1, "a": [1, DECIMAL128_NAN]}, {"_id": 2, "a": [1, DECIMAL128_INFINITY]}],
+        expected=[{"_id": 1, "a": [1, DECIMAL128_NAN]}],
+        msg="$ne double Infinity should exclude an array holding a Decimal128 Infinity element",
     ),
 ]
 
