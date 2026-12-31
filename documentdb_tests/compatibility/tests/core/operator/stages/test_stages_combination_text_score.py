@@ -1,4 +1,4 @@
-"""Tests for reading the text score after a stage that drops it."""
+"""Tests for reading the text score after a stage that drops it, and across stages that keep it."""
 
 from __future__ import annotations
 
@@ -80,7 +80,71 @@ TEXT_SCORE_AFTER_GROUPING_TESTS: list[StageTestCase] = [
     ),
 ]
 
-ALL_TESTS = TEXT_SCORE_AFTER_GROUPING_TESTS
+SCORE_DOCS: list[dict[str, Any]] = [
+    {"_id": 1, "body": "apple pie pie", "tags": ["a", "b"]},
+    {"_id": 2, "body": "apple apple pie", "tags": ["a", "b"]},
+    {"_id": 3, "body": "apple apple apple", "tags": ["a", "b"]},
+    {"_id": 4, "body": "apple apple pie", "tags": ["a", "b"]},
+]
+MATCH_APPLE = {"$match": {"$text": {"$search": "apple"}}}
+
+# Property [Text Score Across Stages]: the score survives stages that pass documents through.
+TEXT_SCORE_ACROSS_STAGES_TESTS: list[StageTestCase] = [
+    StageTestCase(
+        "ts_sort_by_score_descending_then_id",
+        docs=SCORE_DOCS,
+        indexes=INDEXES,
+        pipeline=[
+            MATCH_APPLE,
+            {"$sort": {"score": {"$meta": "textScore"}, "_id": 1}},
+        ],
+        expected=[SCORE_DOCS[2], SCORE_DOCS[1], SCORE_DOCS[3], SCORE_DOCS[0]],
+        msg="Should order matches by descending score, then by _id",
+    ),
+    StageTestCase(
+        "ts_score_kept_across_limit",
+        docs=SCORE_DOCS,
+        indexes=INDEXES,
+        pipeline=[
+            MATCH_APPLE,
+            {"$addFields": {"before": {"$meta": "textScore"}}},
+            {"$limit": 10},
+            {"$project": {"kept": {"$eq": ["$before", {"$meta": "textScore"}]}}},
+            {"$sort": {"_id": 1}},
+        ],
+        expected=[{"_id": i, "kept": True} for i in (1, 2, 3, 4)],
+        msg="Should read the same score after $limit as before it",
+    ),
+    StageTestCase(
+        "ts_score_kept_after_project_without_it",
+        docs=SCORE_DOCS,
+        indexes=INDEXES,
+        pipeline=[
+            MATCH_APPLE,
+            {"$project": {"_id": 1}},
+            {"$project": {"positive": {"$gt": [{"$meta": "textScore"}, 0]}}},
+            {"$sort": {"_id": 1}},
+        ],
+        expected=[{"_id": i, "positive": True} for i in (1, 2, 3, 4)],
+        msg="Should keep the score readable after a $project that does not name it",
+    ),
+    StageTestCase(
+        "ts_score_kept_across_unwind",
+        docs=SCORE_DOCS,
+        indexes=INDEXES,
+        pipeline=[
+            MATCH_APPLE,
+            {"$addFields": {"before": {"$meta": "textScore"}}},
+            {"$unwind": "$tags"},
+            {"$project": {"tags": 1, "kept": {"$eq": ["$before", {"$meta": "textScore"}]}}},
+            {"$sort": {"_id": 1, "tags": 1}},
+        ],
+        expected=[{"_id": i, "tags": t, "kept": True} for i in (1, 2, 3, 4) for t in ("a", "b")],
+        msg="Should read the same score after $unwind as before it",
+    ),
+]
+
+ALL_TESTS = TEXT_SCORE_AFTER_GROUPING_TESTS + TEXT_SCORE_ACROSS_STAGES_TESTS
 
 
 @pytest.mark.aggregate
