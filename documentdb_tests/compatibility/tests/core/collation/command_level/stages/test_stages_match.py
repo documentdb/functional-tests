@@ -8,9 +8,12 @@ from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
     CommandContext,
     CommandTestCase,
 )
-from documentdb_tests.framework.assertions import assertResult
+from documentdb_tests.framework.assertions import assertProperties, assertResult
+from documentdb_tests.framework.error_codes import OPTION_NOT_SUPPORTED_ON_VIEW_ERROR
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
+from documentdb_tests.framework.property_checks import Eq
+from documentdb_tests.framework.target_collection import ViewCollection
 
 # Property [Match Stage Operators]: collation affects equality ($eq, $ne),
 # comparison ($gt, $gte, $lt, $lte), set ($in, $nin, $all), $elemMatch, $expr,
@@ -390,4 +393,112 @@ def test_collation_aggregate_match(database_client, collection, test):
         expected=test.build_expected(ctx),
         error_code=test.error_code,
         msg=test.msg,
+    )
+
+
+VIEW_COLLATION = {"locale": "en", "strength": 2}
+VIEW_DOCS = [
+    {"_id": 1, "x": "Abc"},
+    {"_id": 2, "x": "abc"},
+    {"_id": 3, "x": "ABC"},
+    {"_id": 4, "x": "b"},
+]
+COLLATED_VIEW = ViewCollection(options={"pipeline": [], "collation": VIEW_COLLATION})
+
+
+def _match_on_view(collation=None, explain=False):
+    def build(ctx):
+        command = {
+            "aggregate": ctx.collection,
+            "pipeline": [{"$match": {"x": "abc"}}, {"$sort": {"_id": 1}}],
+        }
+        if explain:
+            command["explain"] = True
+        else:
+            command["cursor"] = {}
+        if collation:
+            command["collation"] = collation
+        return command
+
+    return build
+
+
+# Property [Match On A View With A Default Collation]: an aggregation on a view with a collation
+# rejects the simple collation, and its explain rejects any other collation.
+COLLATION_MATCH_VIEW_TESTS: list[CommandTestCase] = [
+    CommandTestCase(
+        "match_on_view_with_simple_collation_rejected",
+        target_collection=COLLATED_VIEW,
+        docs=VIEW_DOCS,
+        command=_match_on_view({"locale": "simple"}),
+        error_code=OPTION_NOT_SUPPORTED_ON_VIEW_ERROR,
+        msg="An aggregation on a view with a collation should reject the simple collation",
+    ),
+    CommandTestCase(
+        "explain_match_on_view_with_other_collation_rejected",
+        target_collection=COLLATED_VIEW,
+        docs=VIEW_DOCS,
+        command=_match_on_view({"locale": "fr"}, explain=True),
+        error_code=OPTION_NOT_SUPPORTED_ON_VIEW_ERROR,
+        msg="The explain of an aggregation on a view should reject another collation",
+    ),
+    CommandTestCase(
+        "explain_match_on_view_with_simple_collation_rejected",
+        target_collection=COLLATED_VIEW,
+        docs=VIEW_DOCS,
+        command=_match_on_view({"locale": "simple"}, explain=True),
+        error_code=OPTION_NOT_SUPPORTED_ON_VIEW_ERROR,
+        msg="The explain of an aggregation on a view should reject the simple collation",
+    ),
+]
+
+
+@pytest.mark.parametrize("test", pytest_params(COLLATION_MATCH_VIEW_TESTS))
+def test_collation_aggregate_match_view(database_client, collection, test):
+    """Test the collation that an aggregation on a view uses and accepts."""
+    collection = test.prepare(database_client, collection)
+    ctx = CommandContext.from_collection(collection)
+    result = execute_command(collection, test.build_command(ctx))
+    assertResult(
+        result,
+        expected=test.build_expected(ctx),
+        error_code=test.error_code,
+        msg=test.msg,
+    )
+
+
+# Property [Explain On A View]: the explain of an aggregation on a view reports the view's collation
+# and accepts the same collation.
+@pytest.mark.parametrize(
+    "collation,checks",
+    [
+        pytest.param(
+            None,
+            {"queryPlanner.collation.strength": Eq(2)},
+            id="explain_match_on_view_reports_view_collation_strength",
+        ),
+        pytest.param(
+            VIEW_COLLATION,
+            {"queryPlanner.collation.strength": Eq(2)},
+            id="explain_match_on_view_with_same_collation_reports_it",
+        ),
+    ],
+)
+def test_collation_aggregate_match_view_explain(database_client, collection, collation, checks):
+    """Test the explain of an aggregation on a collated view."""
+    test = CommandTestCase(
+        "explain",
+        target_collection=COLLATED_VIEW,
+        docs=VIEW_DOCS,
+        command=_match_on_view(collation, explain=True),
+        msg="The explain of an aggregation on a view should report the view collation",
+    )
+    collection = test.prepare(database_client, collection)
+    ctx = CommandContext.from_collection(collection)
+    result = execute_command(collection, test.build_command(ctx))
+    assertProperties(
+        result,
+        checks,
+        msg="The explain of an aggregation on a view should report the view collation",
+        raw_res=True,
     )

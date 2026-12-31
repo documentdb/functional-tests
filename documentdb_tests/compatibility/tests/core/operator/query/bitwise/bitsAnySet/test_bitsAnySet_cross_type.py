@@ -252,6 +252,13 @@ CROSS_TYPE_TESTS: list[QueryTestCase] = [
         expected=[{"_id": 2, "a": 1}],
         msg="Numeric field with BinData bitmask longer than needed",
     ),
+    QueryTestCase(
+        id="double_field_with_bindata_bitmask",
+        filter={"a": {"$bitsAnySet": Binary(b"\x02")}},
+        doc=[{"_id": 1, "a": 10.0}, {"_id": 2, "a": 5.0}],
+        expected=[{"_id": 1, "a": 10.0}],
+        msg="Should read a double field as its integer under a BinData mask; 10.0 has bit 1 set",
+    ),
 ]
 
 DECIMAL128_FIELD_TESTS: list[QueryTestCase] = [
@@ -305,6 +312,13 @@ DECIMAL128_FIELD_TESTS: list[QueryTestCase] = [
         ],
         expected=[{"_id": 1, "a": [Decimal128("20"), Decimal128("1")]}],
         msg="Array of Decimal128 matches if any element has bit 0 set",
+    ),
+    QueryTestCase(
+        id="decimal128_field_with_bindata_bitmask",
+        filter={"a": {"$bitsAnySet": Binary(b"\x02")}},
+        doc=[{"_id": 1, "a": Decimal128("10")}, {"_id": 2, "a": Decimal128("5")}],
+        expected=[{"_id": 1, "a": Decimal128("10")}],
+        msg="Should read a Decimal128 field as its integer under a BinData mask; 10 has bit 1 set",
     ),
 ]
 

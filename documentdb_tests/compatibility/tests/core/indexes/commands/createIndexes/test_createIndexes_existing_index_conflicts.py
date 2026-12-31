@@ -12,7 +12,11 @@ from documentdb_tests.compatibility.tests.core.indexes.commands.utils.index_test
     IndexTestCase,
     index_created_response,
 )
-from documentdb_tests.framework.assertions import assertFailureCode, assertSuccessPartial
+from documentdb_tests.framework.assertions import (
+    assertFailureCode,
+    assertResult,
+    assertSuccessPartial,
+)
 from documentdb_tests.framework.error_codes import (
     BAD_VALUE_ERROR,
     INDEX_KEY_SPECS_CONFLICT_ERROR,
@@ -22,6 +26,7 @@ from documentdb_tests.framework.error_codes import (
 )
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
+from documentdb_tests.framework.property_checks import Eq, Gte, Lte, NotExists
 
 pytestmark = pytest.mark.index
 
@@ -211,4 +216,25 @@ def test_createIndexes_unique_sparse_ttl_on_new_collection(collection):
         result,
         {**index_created_response(), "createdCollectionAutomatically": True},
         "A unique sparse TTL index should create the collection",
+    )
+
+
+def test_createIndexes_noop_reply_has_no_created_collection_automatically(collection):
+    """Test a repeated createIndexes reply reports counts and a note, not a created collection."""
+    collection.insert_one({"_id": 0, "a": 1})
+    command = {"createIndexes": collection.name, "indexes": PLAIN_Y}
+    execute_command(collection, command)
+    result = execute_command(collection, command)
+    assertResult(
+        result,
+        expected={
+            "numIndexesBefore": Eq(2),
+            "numIndexesAfter": Eq(2),
+            "note": Eq("all indexes already exist"),
+            "ok": [Gte(1), Lte(1)],
+            "createdCollectionAutomatically": NotExists(),
+        },
+        raw_res=True,
+        msg="A repeated createIndexes should reply with counts and a note and no"
+        " createdCollectionAutomatically field",
     )

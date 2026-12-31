@@ -24,8 +24,8 @@ def _kill_with_uid(uid):
 
 
 # Property [uid Wiring]: killSessions hands the uid of each session document to the same parser
-# as the lsid of a command request, so a uid of the wrong type or length is rejected and a null
-# uid is accepted.
+# as the lsid of a command request, so a uid of the wrong type or length is rejected, while a
+# 32-byte uid and a null uid are accepted.
 KILLSESSIONS_UID_FIELD_TESTS: list[CommandTestCase] = [
     CommandTestCase(
         "uid_type_string",
@@ -38,6 +38,12 @@ KILLSESSIONS_UID_FIELD_TESTS: list[CommandTestCase] = [
         command=_kill_with_uid(Binary(bytes(31), 0)),
         error_code=UNSUPPORTED_FORMAT_ERROR,
         msg="killSessions should reject a 31-byte uid with an unsupported format error",
+    ),
+    CommandTestCase(
+        "uid_general_32_bytes_accepted",
+        command=_kill_with_uid(Binary(bytes(32), 0)),
+        expected={"ok": 1.0},
+        msg="killSessions should accept a 32-byte uid",
     ),
     CommandTestCase(
         "uid_null_accepted",
