@@ -3,10 +3,12 @@ Tests for $nin array matching behavior.
 
 Covers element match exclusion, nested arrays, empty arrays,
 array element order, mixed scalar/array fields, null in arrays,
-and embedded document matching in arrays.
+embedded document matching in arrays, and array elements equal to a value of another
+numeric type.
 """
 
 import pytest
+from bson import Decimal128, Int64
 
 from documentdb_tests.compatibility.tests.core.operator.query.utils.query_test_case import (
     QueryTestCase,
@@ -188,6 +190,17 @@ TESTS: list[QueryTestCase] = [
         doc=[{"_id": 1, "a": [{"b": 1}, {"b": 2}]}, {"_id": 2, "a": [{"b": 3}]}],
         expected=[{"_id": 2, "a": [{"b": 3}]}],
         msg="$nin on dotted path into array of objects excludes matching",
+    ),
+    QueryTestCase(
+        id="nin_mixed_numeric_against_arrays",
+        filter={"a": {"$nin": [4, Decimal128("3")]}},
+        doc=[
+            {"_id": 1, "a": [Decimal128("4"), 9]},
+            {"_id": 2, "a": [3.0, 9]},
+            {"_id": 3, "a": [9, Int64(9)]},
+        ],
+        expected=[{"_id": 3, "a": [9, Int64(9)]}],
+        msg="$nin should exclude arrays with an element of another numeric type equal to a value",
     ),
 ]
 

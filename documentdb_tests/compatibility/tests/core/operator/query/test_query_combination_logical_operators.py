@@ -11,6 +11,7 @@ from documentdb_tests.compatibility.tests.core.operator.query.utils.query_test_c
     QueryTestCase,
 )
 from documentdb_tests.framework.assertions import assertSuccess
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 
@@ -217,6 +218,27 @@ OR_TESTS: list[QueryTestCase] = [
             {"_id": 2, "a": 1, "b": 3, "c": 2},
         ],
         msg="$or inside $expr matches docs where a > 4 or c == 2",
+    ),
+    QueryTestCase(
+        id="or_null_equality_with_type_undefined",
+        filter={"$or": [{"a": None}, {"a": {"$type": "undefined"}}]},
+        doc=[
+            build_raw_bson_undefined_doc([("_id", 1), ("a", 1)]),
+            build_raw_bson_undefined_doc([("_id", 2), ("b", 1)]),
+            build_raw_bson_undefined_doc([("_id", 3), ("a", None)]),
+            build_raw_bson_undefined_doc([("_id", 4), ("a", BSON_UNDEFINED)]),
+            build_raw_bson_undefined_doc([("_id", 5), ("a", [None, BSON_UNDEFINED])]),
+            build_raw_bson_undefined_doc([("_id", 6), ("a", [1, BSON_UNDEFINED])]),
+            build_raw_bson_undefined_doc([("_id", 7), ("a", [1, 2])]),
+        ],
+        expected=[
+            {"_id": 2, "b": 1},
+            {"_id": 3, "a": None},
+            {"_id": 4, "a": None},
+            {"_id": 5, "a": [None, None]},
+            {"_id": 6, "a": [1, None]},
+        ],
+        msg="$or of null equality and $type undefined should match missing, null and undefined",
     ),
 ]
 
