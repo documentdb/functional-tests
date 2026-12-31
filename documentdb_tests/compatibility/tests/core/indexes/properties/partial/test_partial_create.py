@@ -116,6 +116,17 @@ PARTIAL_VALID_OPERATORS: list[IndexTestCase] = [
         msg="Should create partial index with $in",
     ),
     IndexTestCase(
+        id="in_empty_operand",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_in_empty",
+                "partialFilterExpression": {"a": {"$in": []}},
+            },
+        ),
+        msg="Should create partial index with $in of an empty array",
+    ),
+    IndexTestCase(
         id="nested_and_or",
         indexes=(
             {

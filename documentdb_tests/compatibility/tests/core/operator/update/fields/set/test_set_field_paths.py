@@ -2,7 +2,8 @@
 Tests for $set update operator - field path handling.
 
 Covers dot notation for embedded documents, array elements, numeric field names,
-and null/missing field handling.
+null/missing field handling, and the field order of existing embedded documents that
+one update sets fields in through dotted paths.
 """
 
 import pytest
@@ -175,3 +176,45 @@ def test_set_field_paths(collection, test):
     )
     result = execute_command(collection, {"find": collection.name, "filter": {"_id": 1}})
     assertSuccess(result, test.expected, msg=test.msg)
+
+
+# Fields the document already holds keep their stored order when one update sets a
+# field inside each of them through dotted paths.
+FIELD_ORDER_TESTS: list[UpdateTestCase] = [
+    UpdateTestCase(
+        id="existing_dotted_path_and_dashed_sibling_both_set",
+        setup_docs=[{"_id": 1, "x": {}, "x-z": {}}],
+        query={"_id": 1},
+        update={"$set": {"x.y": 1, "x-z.y": 2}},
+        expected=[{"_id": 1, "x": {"y": 1}, "x-z": {"y": 2}}],
+        msg="Should set a field in each existing embedded document x and x-z and keep their order",
+    ),
+    UpdateTestCase(
+        id="existing_dashed_document_before_dotted_sibling_keeps_order",
+        setup_docs=[{"_id": 1, "x-z": {}, "x": {}}],
+        query={"_id": 1},
+        update={"$set": {"x-z.y": 2, "x.y": 1}},
+        expected=[{"_id": 1, "x-z": {"y": 2}, "x": {"y": 1}}],
+        msg="Should set a field in existing embedded documents x-z and x and keep x-z first",
+    ),
+]
+
+
+@pytest.mark.parametrize("test", pytest_params(FIELD_ORDER_TESTS))
+def test_set_field_paths_field_order(collection, test):
+    """Test the values and field order after $set writes into existing embedded documents."""
+    collection.insert_many(test.setup_docs)
+    execute_command(
+        collection,
+        {
+            "update": collection.name,
+            "updates": [{"q": test.query, "u": test.update}],
+        },
+    )
+    result = execute_command(collection, {"find": collection.name, "filter": {"_id": 1}})
+    assertSuccess(
+        result,
+        [list(doc.items()) for doc in test.expected],
+        msg=test.msg,
+        transform=lambda docs: [list(doc.items()) for doc in docs],
+    )
