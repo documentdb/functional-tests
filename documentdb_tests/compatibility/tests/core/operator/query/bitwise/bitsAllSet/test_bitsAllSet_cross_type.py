@@ -2,7 +2,8 @@
 Tests for $bitsAllSet cross-type behavior.
 
 Validates BinData subtype handling, variable-length BinData with zero extension,
-little-endian byte order for BinData bitmasks, and Decimal128 field values including
+little-endian byte order for BinData bitmasks, double and Decimal128 field values under a
+BinData bitmask, and Decimal128 field values including
 integer-representable, negative two's complement, negative zero, and array-of-Decimal128
 matching.
 """
@@ -104,6 +105,19 @@ LITTLE_ENDIAN_TESTS: list[QueryTestCase] = [
     ),
 ]
 
+CROSS_TYPE_TESTS: list[QueryTestCase] = [
+    QueryTestCase(
+        id="double_field_with_bindata_bitmask",
+        filter={"a": {"$bitsAllSet": Binary(b"\x0a")}},
+        doc=[{"_id": 1, "a": 10.0}, {"_id": 2, "a": 5.0}, {"_id": 3, "a": 2.0}],
+        expected=[{"_id": 1, "a": 10.0}],
+        msg=(
+            "Should read a double field as its integer under a BinData mask;"
+            " only 10.0 has both bits 1 and 3 set"
+        ),
+    ),
+]
+
 DECIMAL128_FIELD_TESTS: list[QueryTestCase] = [
     QueryTestCase(
         id="bindata_bitmask_on_decimal128_field",
@@ -167,7 +181,11 @@ DECIMAL128_FIELD_TESTS: list[QueryTestCase] = [
 ]
 
 ALL_TESTS = (
-    BINDATA_SUBTYPE_TESTS + VARIABLE_LENGTH_TESTS + LITTLE_ENDIAN_TESTS + DECIMAL128_FIELD_TESTS
+    BINDATA_SUBTYPE_TESTS
+    + VARIABLE_LENGTH_TESTS
+    + LITTLE_ENDIAN_TESTS
+    + CROSS_TYPE_TESTS
+    + DECIMAL128_FIELD_TESTS
 )
 
 

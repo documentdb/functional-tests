@@ -40,6 +40,20 @@ def _role(ctx: CommandContext) -> str:
     return f"{ctx.collection}_role"
 
 
+# Property [dropRole Name Characters]: a role whose name holds a single quote is
+# dropped like any other role.
+DROP_ROLE_NAME_TESTS: list[AdminCase] = [
+    AdminCase(
+        "name_with_single_quote_dropped",
+        steps=lambda ctx: [
+            ("admin", {"createRole": f"{ctx.collection}_it's", "privileges": [], "roles": []})
+        ],
+        command=lambda ctx: {"dropRole": f"{ctx.collection}_it's"},
+        expected={"ok": 1.0},
+        msg="dropRole should drop a role whose name holds a single quote",
+    ),
+]
+
 # Property [dropRole Errors]: a missing role is reported, a null name counts as missing,
 # and a name of any other non-string type is rejected.
 DROP_ROLE_TESTS: list[AdminCase] = [
@@ -90,7 +104,7 @@ def _execute(collection, ctx, test):
 
 
 @pytest.mark.admin
-@pytest.mark.parametrize("test", pytest_params(DROP_ROLE_TESTS))
+@pytest.mark.parametrize("test", pytest_params(DROP_ROLE_NAME_TESTS + DROP_ROLE_TESTS))
 def test_dropRole_arguments(database_client, collection, test):
     """Test dropRole arguments."""
     ctx = CommandContext.from_collection(collection)

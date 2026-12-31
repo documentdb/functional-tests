@@ -1,4 +1,8 @@
-"""Tests for $lookup equality match behavior."""
+"""Tests for $lookup equality match behavior.
+
+Covers equality between resolved localField and foreignField values of each BSON type,
+including a self-join on an indexed key of each value type.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +11,7 @@ import math
 
 import pytest
 from bson import Binary, Code, DBRef, Decimal128, Int64, MaxKey, MinKey, ObjectId, Regex, Timestamp
+from pymongo import IndexModel
 
 from documentdb_tests.compatibility.tests.core.operator.stages.lookup.utils.lookup_common import (
     FOREIGN,
@@ -824,3 +829,79 @@ def test_lookup_equality_match(collection, test_case: LookupTestCase):
             msg=test_case.msg,
             ignore_order_in=test_case.ignore_order_in,
         )
+
+
+_EVERY_TYPE_KEY_DOCS = [
+    {"_id": i, "key": v}
+    for i, v in enumerate(
+        [
+            MinKey(),
+            None,
+            FLOAT_NAN,
+            FLOAT_INFINITY,
+            2.5,
+            7,
+            Int64(7),
+            {"x": 1},
+            [3, 4],
+            ObjectId("65f0a1b2c3d4e5f601234568"),
+            True,
+            datetime.datetime(2022, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
+            Timestamp(1700000001, 1),
+            MaxKey(),
+        ],
+        start=1,
+    )
+]
+_EVERY_TYPE_KEY_BY_ID = {d["_id"]: d for d in _EVERY_TYPE_KEY_DOCS}
+# Each document joins only itself, except int 7 (_id 6) and long 7 (_id 7), which are equal.
+_EVERY_TYPE_KEY_GROUPS = {i: [i] for i in _EVERY_TYPE_KEY_BY_ID} | {6: [6, 7], 7: [6, 7]}
+
+# Property [Equality Match Behavior]: a self-join on an indexed scalar key of each
+# value type joins only documents whose keys are equal.
+LOOKUP_SELF_JOIN_EQUALITY_TESTS: list[LookupTestCase] = [
+    LookupTestCase(
+        "self_join_scalar_key_every_value_type_indexed",
+        ignore_doc_order=True,
+        ignore_order_in=["joined"],
+        docs=_EVERY_TYPE_KEY_DOCS,
+        indexes=[IndexModel("key")],
+        pipeline=[
+            {
+                "$lookup": {
+                    "from": FOREIGN,
+                    "localField": "key",
+                    "foreignField": "key",
+                    "as": "joined",
+                }
+            }
+        ],
+        expected=[
+            {**d, "joined": [_EVERY_TYPE_KEY_BY_ID[j] for j in _EVERY_TYPE_KEY_GROUPS[d["_id"]]]}
+            for d in _EVERY_TYPE_KEY_DOCS
+        ],
+        msg=(
+            "$lookup self-join on an indexed key should join each value only with equal"
+            " values, int and long 7 with each other"
+        ),
+    ),
+]
+
+
+@pytest.mark.aggregate
+@pytest.mark.parametrize("test_case", pytest_params(LOOKUP_SELF_JOIN_EQUALITY_TESTS))
+def test_lookup_equality_match_self_join(collection, test_case: LookupTestCase):
+    """Test $lookup self-join equality on an indexed key of each value type."""
+    collection.database.create_collection(collection.name)
+    collection.insert_many(test_case.docs)
+    collection.create_indexes(test_case.indexes)
+    command = build_lookup_command(collection, test_case, collection.name)
+    result = execute_command(collection, command)
+    assertResult(
+        result,
+        expected=test_case.expected,
+        msg=test_case.msg,
+        ignore_doc_order=test_case.ignore_doc_order,
+        ignore_order_in=test_case.ignore_order_in,
+        nan=True,
+    )
