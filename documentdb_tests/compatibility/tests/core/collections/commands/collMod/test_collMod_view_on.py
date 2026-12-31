@@ -147,8 +147,9 @@ COLLMOD_VIEW_ON_NAMESPACE_ERROR_TESTS: list[CommandTestCase] = [
     ]
 ]
 
-# Property [viewOn Self Reference Rejection]: a viewOn equal to the view's own
-# name produces a GraphContainsCycle error.
+# Property [viewOn Self Reference Rejection]: a viewOn that closes a cycle,
+# directly (the view's own name) or through another view defined on this view,
+# produces a GraphContainsCycle error.
 COLLMOD_VIEW_ON_CYCLE_ERROR_TESTS: list[CommandTestCase] = [
     CommandTestCase(
         "self_reference",
@@ -156,6 +157,16 @@ COLLMOD_VIEW_ON_CYCLE_ERROR_TESTS: list[CommandTestCase] = [
         command=lambda ctx: {"collMod": ctx.collection, "viewOn": ctx.collection},
         error_code=GRAPH_CONTAINS_CYCLE_ERROR,
         msg="collMod should reject a viewOn equal to the view's own name as a cycle",
+    ),
+    CommandTestCase(
+        "cycle_through_dependent_view",
+        target_collection=ViewCollection(),
+        setup=lambda coll: coll.database.command(
+            "create", f"{coll.name}_dep", viewOn=coll.name, pipeline=[]
+        ),
+        command=lambda ctx: {"collMod": ctx.collection, "viewOn": f"{ctx.collection}_dep"},
+        error_code=GRAPH_CONTAINS_CYCLE_ERROR,
+        msg="collMod should reject a viewOn naming a view defined on this view as a cycle",
     ),
 ]
 
@@ -173,6 +184,8 @@ COLLMOD_VIEW_ON_TESTS: list[CommandTestCase] = (
 def test_collMod_view_on(database_client, collection, test):
     """Test collMod viewOn acceptance and rejection."""
     collection = test.prepare(database_client, collection)
+    if test.setup:
+        test.setup(collection)
     ctx = CommandContext.from_collection(collection)
     result = execute_command(collection, test.build_command(ctx))
     assertResult(

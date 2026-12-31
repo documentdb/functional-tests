@@ -6,6 +6,7 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
     assert_expression_result,
     execute_expression,
 )
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import MISSING
 
@@ -97,6 +98,33 @@ CONCAT_NULL_ALL_TESTS = (
     + CONCAT_MIXED_NULL_TESTS
     + CONCAT_ERROR_PREC_NULL_WINS_TESTS
 )
+
+# Property [Undefined Propagation]: an undefined argument makes the result null.
+CONCAT_UNDEFINED_TESTS: list[ConcatTest] = [
+    ConcatTest(
+        "undefined_single",
+        args=[BSON_UNDEFINED],
+        expected=None,
+        msg="$concat should return null for a lone undefined argument",
+    ),
+    ConcatTest(
+        "undefined_middle",
+        args=["a", BSON_UNDEFINED, "b"],
+        expected=None,
+        msg="$concat should return null when undefined sits between strings",
+    ),
+]
+
+
+@pytest.mark.parametrize("test_case", pytest_params(CONCAT_UNDEFINED_TESTS))
+def test_concat_undefined(collection, test_case: ConcatTest):
+    """Test $concat with undefined arguments."""
+    result = execute_expression(
+        collection, build_raw_bson_undefined_doc([("$concat", test_case.args)])
+    )
+    assert_expression_result(
+        result, expected=test_case.expected, error_code=test_case.error_code, msg=test_case.msg
+    )
 
 
 @pytest.mark.parametrize("test_case", pytest_params(CONCAT_NULL_ALL_TESTS))
