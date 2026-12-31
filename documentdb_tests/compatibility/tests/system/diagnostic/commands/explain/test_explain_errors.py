@@ -1,8 +1,8 @@
 """Tests for explain command error conditions.
 
 Covers invalid verbosity strings, invalid and non-explainable explain field
-values, and geospatial explain errors (hinting a non-geo index with
-$nearSphere).
+values, an update or delete with more than one statement, and geospatial
+explain errors (hinting a non-geo index with $nearSphere).
 """
 
 import pytest
@@ -16,6 +16,7 @@ from documentdb_tests.framework.error_codes import (
     BAD_VALUE_ERROR,
     COMMAND_NOT_FOUND_ERROR,
     ILLEGAL_OPERATION_ERROR,
+    INVALID_LENGTH_ERROR,
     NO_QUERY_EXECUTION_PLANS_ERROR,
 )
 from documentdb_tests.framework.executor import execute_command
@@ -45,6 +46,35 @@ EXPLAIN_ERROR_TESTS: list[CommandTestCase] = [
         command={"explain": {}},
         error_code=COMMAND_NOT_FOUND_ERROR,
         msg="empty explain document should error",
+    ),
+    CommandTestCase(
+        id="explain_two_updates_rejected",
+        docs=[{"_id": 1, "a": 1}],
+        command=lambda ctx: {
+            "explain": {
+                "update": ctx.collection,
+                "updates": [
+                    {"q": {"a": 1}, "u": {"$set": {"b": 1}}},
+                    {"q": {"a": 2}, "u": {"$set": {"b": 2}}},
+                ],
+            },
+            "verbosity": "queryPlanner",
+        },
+        error_code=INVALID_LENGTH_ERROR,
+        msg="explain of an update with two statements should fail with an invalid length",
+    ),
+    CommandTestCase(
+        id="explain_two_deletes_rejected",
+        docs=[{"_id": 1, "a": 1}],
+        command=lambda ctx: {
+            "explain": {
+                "delete": ctx.collection,
+                "deletes": [{"q": {"a": 1}, "limit": 0}, {"q": {"a": 2}, "limit": 0}],
+            },
+            "verbosity": "queryPlanner",
+        },
+        error_code=INVALID_LENGTH_ERROR,
+        msg="explain of a delete with two statements should fail with an invalid length",
     ),
 ]
 
