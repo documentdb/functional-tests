@@ -308,6 +308,15 @@ INVALID_SCHEMA_CONSTRUCT_TESTS: list[QueryTestCase] = [
         msg="enum with repeated elements should error",
     ),
     QueryTestCase(
+        id="construct_enum_duplicate_documents_reordered_fields",
+        filter={
+            "$jsonSchema": {"properties": {"a": {"enum": [{"a": 1, "b": 2}, {"b": 2, "a": 1}]}}}
+        },
+        error_code=FAILED_TO_PARSE_ERROR,
+        msg="enum holding two documents that differ only in field order should error as "
+        "duplicates",
+    ),
+    QueryTestCase(
         id="construct_allOf_empty_array",
         filter={"$jsonSchema": {"properties": {"a": {"allOf": []}}}},
         error_code=BAD_VALUE_ERROR,
