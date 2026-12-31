@@ -1,7 +1,8 @@
 """
 Field path tests for $inc update field operator.
 
-Tests sign handling, missing fields, argument variations, and dot notation.
+Tests sign handling, missing fields, argument variations, dot notation, and an upsert
+built from dotted paths.
 """
 
 import pytest
@@ -170,4 +171,37 @@ def test_inc_field_paths(collection, test: UpdateTestCase):
     )
 
     result = execute_command(collection, {"find": collection.name, "filter": test.query})
+    assertSuccess(result, [test.expected], msg=test.msg)
+
+
+# Property [Dot Notation]: an upsert creates an embedded document for each dotted path,
+# also for sibling names that differ only at a character sorting before '.'.
+UPSERT_DOT_NOTATION_TESTS: list[UpdateTestCase] = [
+    UpdateTestCase(
+        "upsert_dotted_and_dashed_paths_create_both_fields",
+        query={},
+        update={"$inc": {"x.y": 1, "x-z.y": 2}},
+        upsert=True,
+        expected={"x": {"y": 1}, "x-z": {"y": 2}},
+        msg="$inc upsert should create embedded documents x and x-z from dotted paths",
+    ),
+]
+
+
+@pytest.mark.parametrize("test", pytest_params(UPSERT_DOT_NOTATION_TESTS))
+def test_inc_field_paths_upsert(database_client, collection, test: UpdateTestCase):
+    """Test the document $inc upserts from dotted paths."""
+    database_client.create_collection(collection.name)
+
+    execute_command(
+        collection,
+        {
+            "update": collection.name,
+            "updates": [{"q": test.query, "u": test.update, "upsert": test.upsert}],
+        },
+    )
+
+    result = execute_command(
+        collection, {"find": collection.name, "filter": {}, "projection": {"_id": 0}}
+    )
     assertSuccess(result, [test.expected], msg=test.msg)
