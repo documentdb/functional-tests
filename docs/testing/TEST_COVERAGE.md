@@ -296,6 +296,15 @@ Example path: `documentdb_tests/compatibility/tests/core/operator/expressions/ar
 
 **Examples**: the `as` of `$map` and `$filter`; the `field` of `$setField` and `$unsetField`; a `$$` variable reference inside `$let`.
 
+**Rule 10**: An argument that names other stored objects of the same kind, which the command links to the named object, must be tested with each link the server refuses, one case per link.
+
+**Link Cases**:
+- **Missing object**: a name that no stored object has
+- **The object itself**: the command's own object in the list
+- **A cycle**: a link to an object that already reaches the command's object, directly and through one more object
+
+**Example**: the `roles` of `grantRolesToRole`.
+
 ---
 
 ### 5. Date Arithmetic Coverage
