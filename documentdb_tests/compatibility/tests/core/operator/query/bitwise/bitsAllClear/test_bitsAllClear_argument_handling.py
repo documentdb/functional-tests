@@ -13,7 +13,7 @@ from documentdb_tests.compatibility.tests.core.operator.query.utils.query_test_c
 from documentdb_tests.framework.assertions import assertSuccess
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
-from documentdb_tests.framework.test_constants import INT64_MAX
+from documentdb_tests.framework.test_constants import INT32_MAX, INT64_MAX
 
 VALID_NUMERIC_BITMASK_TESTS: list[QueryTestCase] = [
     QueryTestCase(
@@ -116,6 +116,20 @@ VALID_POSITION_LIST_TESTS: list[QueryTestCase] = [
         doc=[{"_id": 1, "a": 0}, {"_id": 2, "a": -1}],
         expected=[{"_id": 1, "a": 0}],
         msg="All 64 positions [0..63] requires all bits clear",
+    ),
+    QueryTestCase(
+        id="position_list_whole_double_values",
+        filter={"a": {"$bitsAllClear": [1.0, 3.0]}},
+        doc=[{"_id": 1, "a": 10}, {"_id": 2, "a": 5}],
+        expected=[{"_id": 2, "a": 5}],
+        msg="Should read whole-number doubles as bit positions 1 and 3; 5 has bits 1 and 3 clear",
+    ),
+    QueryTestCase(
+        id="position_list_int32_max_as_double",
+        filter={"a": {"$bitsAllClear": [float(INT32_MAX)]}},
+        doc=[{"_id": 1, "a": -1}, {"_id": 2, "a": 1}, {"_id": 3, "a": 0.0}],
+        expected=[{"_id": 2, "a": 1}, {"_id": 3, "a": 0.0}],
+        msg="Should accept INT32_MAX as a double position; 1 and 0.0 have it clear",
     ),
 ]
 

@@ -5,7 +5,7 @@ Tests BSON type value matching for the $elemMatch projection operator.
 from __future__ import annotations
 
 import pytest
-from bson import Binary, Code, Int64, MaxKey, MinKey, Regex
+from bson import Binary, Code, Decimal128, Int64, MaxKey, MinKey, Regex
 
 from documentdb_tests.compatibility.tests.core.operator.projection.utils.projection_test_case import (  # noqa: E501
     ProjectionTestCase,
@@ -127,6 +127,13 @@ ELEMMATCH_NUMERIC_WIRING_TESTS: list[ProjectionTestCase] = [
         projection={"arr": {"$elemMatch": {"$eq": 5}}},
         expected=[{"_id": 1, "arr": [5.0]}],
         msg="$elemMatch int condition should match a double element by value",
+    ),
+    ProjectionTestCase(
+        "numeric_decimal128_range_selects_first_matching_element",
+        doc=[{"_id": 1, "arr": [Decimal128("3"), Decimal128("0.5"), Decimal128("1.25")]}],
+        projection={"arr": {"$elemMatch": {"$gt": Decimal128("0"), "$lt": Decimal128("1.5")}}},
+        expected=[{"_id": 1, "arr": [Decimal128("0.5")]}],
+        msg="$elemMatch Decimal128 range should return the first Decimal128 element inside it",
     ),
 ]
 
