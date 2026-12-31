@@ -168,6 +168,27 @@ COLLATION_FIND_FILTER_TESTS: list[CommandTestCase] = [
         ],
         msg="find on dotted path should use collation for case-insensitive matching",
     ),
+    CommandTestCase(
+        "filter_croatian_strength1_ignores_case_and_accent",
+        docs=[
+            {"_id": 1, "x": "abc"},
+            {"_id": 2, "x": "ABC"},
+            {"_id": 3, "x": "\u00e1bc"},
+            {"_id": 4, "x": "abd"},
+        ],
+        command=lambda ctx: {
+            "find": ctx.collection,
+            "filter": {"x": "abc"},
+            "sort": {"_id": 1},
+            "collation": {"locale": "hr", "strength": 1},
+        },
+        expected=[
+            {"_id": 1, "x": "abc"},
+            {"_id": 2, "x": "ABC"},
+            {"_id": 3, "x": "\u00e1bc"},
+        ],
+        msg="find with a Croatian strength 1 collation should match case and accent variants",
+    ),
 ]
 
 # Property [Find Sort Ordering]: collation affects the sort order of string

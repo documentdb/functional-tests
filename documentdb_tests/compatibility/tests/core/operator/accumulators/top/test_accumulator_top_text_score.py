@@ -1,4 +1,6 @@
-"""Tests for the $top accumulator in $group with a textScore sortBy key."""
+"""Tests for the $top accumulator in $group with a textScore sortBy key, with and without a $text
+filter.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +12,7 @@ from documentdb_tests.compatibility.tests.core.utils.command_test_case import (
     CommandTestCase,
 )
 from documentdb_tests.framework.assertions import assertResult
+from documentdb_tests.framework.error_codes import QUERY_METADATA_NOT_AVAILABLE_ERROR
 from documentdb_tests.framework.executor import execute_command
 from documentdb_tests.framework.parametrize import pytest_params
 
@@ -23,7 +26,7 @@ TEXT_DOCS = [
 ]
 
 # Property [SortBy Meta]: a {$meta: textScore} sortBy key picks the document with the
-# highest text score.
+# highest text score, and fails when no $text filter produced a score.
 SORTBY_META_TESTS: list[CommandTestCase] = [
     CommandTestCase(
         "text_score_group",
@@ -49,6 +52,30 @@ SORTBY_META_TESTS: list[CommandTestCase] = [
         },
         expected=[{"_id": None, "r": 3}],
         msg="$top with a textScore sortBy should return the document with the highest text score",
+    ),
+    CommandTestCase(
+        "text_score_without_text_stage",
+        docs=TEXT_DOCS,
+        indexes=[IndexModel([("body", "text")])],
+        command=lambda ctx: {
+            "aggregate": ctx.collection,
+            "pipeline": [
+                {
+                    "$group": {
+                        "_id": None,
+                        "r": {
+                            "$top": {
+                                "output": "$_id",
+                                "sortBy": {"s": {"$meta": "textScore"}},
+                            }
+                        },
+                    }
+                },
+            ],
+            "cursor": {},
+        },
+        error_code=QUERY_METADATA_NOT_AVAILABLE_ERROR,
+        msg="$top with a textScore sortBy and no $text filter should fail with error 40218",
     ),
 ]
 
