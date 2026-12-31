@@ -479,6 +479,28 @@ ARRAY_VALIDATION_TESTS: list[QueryTestCase] = [
         msg="uniqueItems on non-array field should pass",
     ),
     QueryTestCase(
+        id="array_uniqueItems_documents_reordered_fields",
+        filter={"$jsonSchema": {"properties": {"x": {"uniqueItems": True}}}},
+        doc=[
+            {"_id": 1, "x": [{"a": 1, "b": 2}, {"b": 2, "a": 1}]},
+            {"_id": 2, "x": [{"a": 1, "b": 2}, {"a": 1, "b": 3}]},
+        ],
+        expected=[{"_id": 2, "x": [{"a": 1, "b": 2}, {"a": 1, "b": 3}]}],
+        msg="uniqueItems true should treat documents with the same fields in another order "
+        "as duplicates",
+    ),
+    QueryTestCase(
+        id="array_uniqueItems_nested_documents_reordered_fields",
+        filter={"$jsonSchema": {"properties": {"x": {"uniqueItems": True}}}},
+        doc=[
+            {"_id": 1, "x": [{"a": {"p": 1, "q": 2}}, {"a": {"q": 2, "p": 1}}]},
+            {"_id": 2, "x": [{"a": {"p": 1}}, {"a": {"p": 2}}]},
+        ],
+        expected=[{"_id": 2, "x": [{"a": {"p": 1}}, {"a": {"p": 2}}]}],
+        msg="uniqueItems true should treat elements whose embedded documents differ only in "
+        "field order as duplicates",
+    ),
+    QueryTestCase(
         id="array_items_schema_matches",
         filter={"$jsonSchema": {"properties": {"x": {"items": {"bsonType": "int"}}}}},
         doc=[{"_id": 1, "x": [1, 2, 3]}, {"_id": 2, "x": [1, "two", 3]}],
