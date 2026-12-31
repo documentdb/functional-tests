@@ -42,6 +42,30 @@ PARTIAL_INVALID_OPERATORS: list[IndexTestCase] = [
         msg="Should reject $nin in partialFilterExpression",
     ),
     IndexTestCase(
+        id="nin_empty_operand",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_nin_empty",
+                "partialFilterExpression": {"a": {"$nin": []}},
+            },
+        ),
+        error_code=CANNOT_CREATE_INDEX_ERROR,
+        msg="Should reject $nin of an empty array in partialFilterExpression",
+    ),
+    IndexTestCase(
+        id="all_empty_operand",
+        indexes=(
+            {
+                "key": {"a": 1},
+                "name": "idx_all_empty",
+                "partialFilterExpression": {"a": {"$all": []}},
+            },
+        ),
+        error_code=CANNOT_CREATE_INDEX_ERROR,
+        msg="Should reject $all of an empty array in partialFilterExpression",
+    ),
+    IndexTestCase(
         id="not",
         indexes=(
             {
