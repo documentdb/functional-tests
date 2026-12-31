@@ -33,6 +33,7 @@ from documentdb_tests.framework.test_constants import (
     FLOAT_INFINITY,
     FLOAT_NAN,
     FLOAT_NEGATIVE_INFINITY,
+    INT32_OVERFLOW,
 )
 
 BITWISE_OPERATORS = ["$bitsAllClear", "$bitsAllSet", "$bitsAnyClear", "$bitsAnySet"]
@@ -216,6 +217,13 @@ _POSITION_LIST_ERROR_TEMPLATES = [
         doc=[{"_id": 1, "a": 0}],
         error_code=BAD_VALUE_ERROR,
         msg="Decimal128 exceeding int32 range as position returns error",
+    ),
+    QueryTestCase(
+        id="error_double_exceeding_int32_position",
+        filter=[float(INT32_OVERFLOW)],
+        doc=[{"_id": 1, "a": 0}],
+        error_code=BAD_VALUE_ERROR,
+        msg="Should reject a whole double one past INT32_MAX as a position with error 2",
     ),
     QueryTestCase(
         id="error_negative_decimal128_position",
