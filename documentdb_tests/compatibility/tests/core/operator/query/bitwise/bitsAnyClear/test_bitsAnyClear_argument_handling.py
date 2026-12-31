@@ -233,6 +233,20 @@ VALID_POSITION_LIST_TESTS: list[QueryTestCase] = [
         expected=[{"_id": 1, "a": 5}],
         msg="INT32_MAX as position accepted",
     ),
+    QueryTestCase(
+        id="position_list_whole_double_values",
+        filter={"a": {"$bitsAnyClear": [1.0, 3.0]}},
+        doc=[{"_id": 1, "a": 10}, {"_id": 2, "a": 5}],
+        expected=[{"_id": 2, "a": 5}],
+        msg="Should read whole-number doubles as bit positions 1 and 3; 5 has bit 1 clear",
+    ),
+    QueryTestCase(
+        id="position_list_int32_max_as_double",
+        filter={"a": {"$bitsAnyClear": [float(INT32_MAX)]}},
+        doc=[{"_id": 1, "a": -1}, {"_id": 2, "a": 1}, {"_id": 3, "a": 0.0}],
+        expected=[{"_id": 2, "a": 1}, {"_id": 3, "a": 0.0}],
+        msg="Should accept INT32_MAX as a double position; 1 and 0.0 have it clear",
+    ),
 ]
 
 ALL_VALID_TESTS = (
