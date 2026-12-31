@@ -29,6 +29,7 @@ from documentdb_tests.compatibility.tests.core.operator.expressions.utils.utils 
     assert_expression_result,
     execute_expression,
 )
+from documentdb_tests.framework.bson_helpers import BSON_UNDEFINED, build_raw_bson_undefined_doc
 from documentdb_tests.framework.lazy_payload import lazy
 from documentdb_tests.framework.parametrize import pytest_params
 from documentdb_tests.framework.test_constants import (
@@ -52,6 +53,12 @@ TYPE_NULL_MISSING_TESTS: list[ExpressionTestCase] = [
         expression={"$type": MISSING},
         expected="missing",
         msg="$type should return 'missing' for a reference to a missing field",
+    ),
+    ExpressionTestCase(
+        "undefined_literal",
+        expression=build_raw_bson_undefined_doc([("$type", BSON_UNDEFINED)]),
+        expected="undefined",
+        msg="$type should return 'undefined' for an undefined literal",
     ),
 ]
 

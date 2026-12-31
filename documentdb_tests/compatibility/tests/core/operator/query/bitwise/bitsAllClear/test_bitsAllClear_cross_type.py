@@ -2,7 +2,8 @@
 Tests for $bitsAllClear cross-type behavior.
 
 Validates BinData subtype handling, variable-length BinData with zero extension,
-little-endian byte order for BinData bitmasks, and Decimal128 field values including
+little-endian byte order for BinData bitmasks, double and Decimal128 field values under a
+BinData bitmask, and Decimal128 field values including
 integer-representable, negative two's complement, negative zero, and array-of-Decimal128
 matching.
 """
@@ -104,6 +105,16 @@ LITTLE_ENDIAN_TESTS: list[QueryTestCase] = [
     ),
 ]
 
+CROSS_TYPE_TESTS: list[QueryTestCase] = [
+    QueryTestCase(
+        id="double_field_with_bindata_bitmask",
+        filter={"a": {"$bitsAllClear": Binary(b"\x02")}},
+        doc=[{"_id": 1, "a": 10.0}, {"_id": 2, "a": 5.0}],
+        expected=[{"_id": 2, "a": 5.0}],
+        msg="Should read a double field as its integer under a BinData mask; 5.0 has bit 1 clear",
+    ),
+]
+
 DECIMAL128_FIELD_TESTS: list[QueryTestCase] = [
     QueryTestCase(
         id="decimal128_integer_bit0_clear",
@@ -157,10 +168,21 @@ DECIMAL128_FIELD_TESTS: list[QueryTestCase] = [
         expected=[{"_id": 1, "a": [Decimal128("20"), Decimal128("1")]}],
         msg="Array of Decimal128 matches if any element satisfies",
     ),
+    QueryTestCase(
+        id="decimal128_field_with_bindata_bitmask",
+        filter={"a": {"$bitsAllClear": Binary(b"\x02")}},
+        doc=[{"_id": 1, "a": Decimal128("10")}, {"_id": 2, "a": Decimal128("5")}],
+        expected=[{"_id": 2, "a": Decimal128("5")}],
+        msg="Should read a Decimal128 field as its integer under a BinData mask; 5 has bit 1 clear",
+    ),
 ]
 
 ALL_TESTS = (
-    BINDATA_SUBTYPE_TESTS + VARIABLE_LENGTH_TESTS + LITTLE_ENDIAN_TESTS + DECIMAL128_FIELD_TESTS
+    BINDATA_SUBTYPE_TESTS
+    + VARIABLE_LENGTH_TESTS
+    + LITTLE_ENDIAN_TESTS
+    + CROSS_TYPE_TESTS
+    + DECIMAL128_FIELD_TESTS
 )
 
 
