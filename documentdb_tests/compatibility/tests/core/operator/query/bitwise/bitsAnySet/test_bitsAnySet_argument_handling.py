@@ -237,6 +237,27 @@ VALID_POSITION_LIST_TESTS: list[QueryTestCase] = [
         expected=[{"_id": 2, "a": -1}],
         msg="INT32_MAX as position accepted; -1 has all bits set via sign extension",
     ),
+    QueryTestCase(
+        id="position_list_whole_double_values",
+        filter={"a": {"$bitsAnySet": [1.0, 3.0]}},
+        doc=[{"_id": 1, "a": 10}, {"_id": 2, "a": 5}],
+        expected=[{"_id": 1, "a": 10}],
+        msg="Should read whole-number doubles as bit positions 1 and 3; 10 has bit 1 set",
+    ),
+    QueryTestCase(
+        id="position_list_int32_max_as_double",
+        filter={"a": {"$bitsAnySet": [float(INT32_MAX)]}},
+        doc=[{"_id": 1, "a": -1}, {"_id": 2, "a": 1}, {"_id": 3, "a": 0.0}],
+        expected=[{"_id": 1, "a": -1}],
+        msg="Should accept INT32_MAX as a double position; only -1 has it set by sign extension",
+    ),
+    QueryTestCase(
+        id="position_list_int32_max_as_decimal128",
+        filter={"a": {"$bitsAnySet": [Decimal128(str(INT32_MAX))]}},
+        doc=[{"_id": 1, "a": -1}, {"_id": 2, "a": 1}],
+        expected=[{"_id": 1, "a": -1}],
+        msg="Should accept INT32_MAX as a Decimal128 position; -1 has it set by sign extension",
+    ),
 ]
 
 ALL_VALID_TESTS = (

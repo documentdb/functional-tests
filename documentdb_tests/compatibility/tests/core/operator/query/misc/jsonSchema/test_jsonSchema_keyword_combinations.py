@@ -98,6 +98,17 @@ KEYWORD_COMBINATION_TESTS: list[QueryTestCase] = [
         msg="enum with single value should match only that value",
     ),
     QueryTestCase(
+        id="enum_document_matches_reordered_fields",
+        filter={"$jsonSchema": {"properties": {"x": {"enum": [{"a": 1, "b": 2}]}}}},
+        doc=[
+            {"_id": 1, "x": {"a": 1, "b": 2}},
+            {"_id": 2, "x": {"b": 2, "a": 1}},
+            {"_id": 3, "x": {"a": 1}},
+        ],
+        expected=[{"_id": 1, "x": {"a": 1, "b": 2}}, {"_id": 2, "x": {"b": 2, "a": 1}}],
+        msg="enum should match a document value with the same fields in any order",
+    ),
+    QueryTestCase(
         id="non_applicable_minimum_on_string",
         filter={"$jsonSchema": {"properties": {"x": {"minimum": 5}}}},
         doc=[{"_id": 1, "x": "hello"}, {"_id": 2, "x": 10}],
