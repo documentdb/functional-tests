@@ -79,6 +79,11 @@ KEY_FIELD_NAME_TESTS: list[IndexTestCase] = [
         indexes=({"key": {"a" * 100: 1}, "name": "long_field_1"},),
         msg="Very long field name (100 chars) succeeds",
     ),
+    IndexTestCase(
+        id="dbref_id_subfield",
+        indexes=({"key": {"a.$id": 1}, "name": "a.$id_1"},),
+        msg="A key on the $id subfield of a reference succeeds",
+    ),
 ]
 
 ALL_TESTS = KEY_DIRECTION_TESTS + KEY_FIELD_NAME_TESTS
