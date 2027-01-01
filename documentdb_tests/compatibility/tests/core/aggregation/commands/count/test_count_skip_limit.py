@@ -249,6 +249,13 @@ COUNT_SKIP_COERCION_TESTS: list[CommandTestCase] = [
         msg='count skip=Decimal128("2.5") should use banker\'s rounding to 2',
     ),
     CommandTestCase(
+        "skip_coerce_decimal128_1_7",
+        docs=[{"_id": i} for i in range(10)],
+        command=lambda ctx: {"count": ctx.collection, "skip": Decimal128("1.7")},
+        expected={"n": 8, "ok": 1.0},
+        msg='count skip=Decimal128("1.7") should round to the nearest integer, 2',
+    ),
+    CommandTestCase(
         "skip_coerce_decimal128_3_5",
         docs=[{"_id": i} for i in range(10)],
         command=lambda ctx: {"count": ctx.collection, "skip": Decimal128("3.5")},

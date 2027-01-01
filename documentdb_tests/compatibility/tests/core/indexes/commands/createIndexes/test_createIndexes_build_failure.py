@@ -138,6 +138,23 @@ def test_createIndexes_background_2dsphere_invalid_point_leaves_only_id(collecti
     )
 
 
+def test_createIndexes_2dsphere_invalid_point_long_name_fails(collection):
+    """Test a foreground 2dsphere build with an 80-character name fails on an out-of-range point."""
+    collection.insert_one({"_id": 1, "a": {"type": "Point", "coordinates": [500, 0]}})
+    result = execute_command(
+        collection,
+        {
+            "createIndexes": collection.name,
+            "indexes": [{"key": {"a": "2dsphere"}, "name": LONG_NAME}],
+        },
+    )
+    assertFailureCode(
+        result,
+        CANT_EXTRACT_GEO_KEYS_ERROR,
+        "An out-of-range point should fail the long-named build with error 16755",
+    )
+
+
 # Property [Retry after failure]: the same command succeeds once the data
 # no longer violates the index.
 def test_createIndexes_retry_after_failed_background_build_succeeds(collection):
